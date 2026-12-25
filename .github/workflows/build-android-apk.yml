@@ -2,7 +2,7 @@ name: Build AutoTPMS APK
 
 on:
   push:
-    branches: [main, master, claude/nice-planck-0vyr0g]
+    branches: [main, master]
     tags:
       - 'v*'
   pull_request:
