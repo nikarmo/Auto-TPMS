@@ -47,7 +47,7 @@ fun Page(title: String, subtitle: String? = null, content: @Composable ColumnSco
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 44.dp, bottom = 10.dp)) {
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 10.dp)) {
                 Text(title, style = MaterialTheme.typography.headlineLarge)
                 if (subtitle != null) Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
             }
