@@ -1,50 +1,50 @@
-# AutoTPMS – aplikacja na Androida i Android Auto
+# AutoTPMS for Android and Android Auto
 
-Natywna aplikacja (Kotlin, Jetpack Compose, Car App Library), która czyta czujniki ciśnienia Bluetooth LE
-i pokazuje je na telefonie oraz na ekranie auta. Wymaga Androida 12 lub nowszego.
+Native app (Kotlin, Jetpack Compose, Car App Library) that reads Bluetooth LE tire pressure sensors
+and shows them on the phone and on the car display. Requires Android 12 or newer.
 
-## Budowanie
+## Building
 
 ```
 ./gradlew assembleDebug            # app/build/outputs/apk/debug
-./gradlew testDebugUnitTest        # testy
-./gradlew recordRoborazziDebug     # testy + zrzuty ekranów w app/build/outputs/roborazzi i .../car
+./gradlew testDebugUnitTest        # tests
+./gradlew recordRoborazziDebug     # tests + screenshots in app/build/outputs/roborazzi and .../car
 ```
 
-### APK z GitHub Actions
+### APK from GitHub Actions
 
-Workflow **Build AutoTPMS APK** uruchamia się po zmianie na `main`, dla pull requestów, tagów `v*` i ręcznie.
-Gotowy `AutoTPMS-vX.Y.Z-bN-debug.apk` jest w sekcji **Artifacts** danego uruchomienia, a dla tagu `v*` w **Releases**.
-Wersję bazową zmienia się w `version.txt`; `versionCode` to 100 + numer uruchomienia. Każdy build ma ten sam klucz debug,
-więc nowa wersja instaluje się na starą.
+The **Build AutoTPMS APK** workflow runs on changes to `main`, pull requests, `v*` tags and on demand.
+`AutoTPMS-vX.Y.Z-bN-debug.apk` is in the run's **Artifacts**, and for `v*` tags also in **Releases**.
+Change the base version in `version.txt`; `versionCode` is 100 + the run number. Every build uses the same debug key,
+so a new version installs over the old one.
 
 ## Android Auto
 
-- Aplikacja działa w kategorii **IOT**. Wygląd ekranu w aucie rysuje Android Auto z gotowych szablonów;
-  własna jest grafika auta, wskaźniki i wykres (`draw/Art.kt`).
-- Android Auto odświeża szablon bez limitu tylko wtedy, gdy tytuł i nagłówki wierszy się nie zmieniają.
-  Wartości na żywo trzymaj w tekście wiersza albo w obrazku.
-- **Emulator auta (DHU):** działa z APK zainstalowanym z komputera.
-  W Android Auto włącz tryb programisty, potem `adb forward tcp:5277 tcp:5277` i `desktop-head-unit`.
-- **Prawdziwe auto:** Android Auto ukrywa takie aplikacje, jeśli nie pochodzą ze Sklepu Play. Do własnych testów, tak jak
-  w Auto Weather: odinstaluj poprzednią kopię i użyj `adb install -i com.android.vending AutoTPMS.apk`.
-  Oficjalna droga to testy wewnętrzne w Play Console: utwórz `keystore.properties` (`storeFile`, `storePassword`,
-  `keyAlias`, `keyPassword`) i uruchom `./gradlew bundleRelease`.
+- The app uses the **IOT** category. Android Auto draws the car screen from fixed templates; the car picture,
+  gauges and chart are our own (`draw/Art.kt`).
+- Android Auto allows unlimited refreshes only while the title and row titles stay the same.
+  Keep live values in row text or images.
+- **Car emulator (DHU):** works with an APK installed from a computer.
+  Enable developer mode in Android Auto, then run `adb forward tcp:5277 tcp:5277` and `desktop-head-unit`.
+- **Real car:** Android Auto hides such apps unless they come from the Play Store. For your own testing, as in
+  Auto Weather: uninstall the previous copy and use `adb install -i com.android.vending AutoTPMS.apk`.
+  The official way is internal testing in Play Console: create `keystore.properties` (`storeFile`, `storePassword`,
+  `keyAlias`, `keyPassword`) and run `./gradlew bundleRelease`.
 
-## Obsługiwane czujniki
+## Supported sensors
 
-Tylko czujniki rozgłaszające dane (bez parowania w ustawieniach Bluetooth):
+Only sensors that broadcast their data (no pairing in Bluetooth settings):
 
-| Typ | Rozpoznanie | Uwagi |
+| Type | Recognized by | Notes |
 |---|---|---|
-| TPMS-16 (VSTM, ZEEPIN, TP630 i podobne) | firma `0x0100`, 16 bajtów | zna fabryczną pozycję koła i alarm nagłego spadku |
-| LyTPMS | firma `0x00AC`, 15 bajtów | rozdzielczość 0,03 bar; stan baterii nieznany |
-| BR | nazwa `BR`, usługa `0x27A5` | ciśnienie bezwzględne, przeliczane przy 101,3 kPa |
+| TPMS-16 (VSTM, ZEEPIN, TP630 and similar) | company `0x0100`, 16 bytes | knows its factory wheel position and has a rapid-drop alarm |
+| LyTPMS | company `0x00AC`, 15 bytes | 0.03 bar resolution; battery level unknown |
+| BR | name `BR`, service `0x27A5` | absolute pressure, converted assuming 101.3 kPa |
 
-Formaty pochodzą z publicznej inżynierii wstecznej: ricallinson/tpms, andi38/TPMS, julianjc84/TPMS, theengs/decoder.
-Nowy typ dodaje się w `core/Decoder.kt`; jeśli ma inny identyfikator, także w filtrach w `ble/TpmsScanner.kt`.
+The formats come from public reverse engineering: ricallinson/tpms, andi38/TPMS, julianjc84/TPMS, theengs/decoder.
+Add a new type in `core/Decoder.kt` and, if it has a different identifier, in the filters in `ble/TpmsScanner.kt`.
 
-Czujniki nadają głównie przy zmianie ciśnienia, więc cisza na postoju jest normalna. Odczyt starszy niż 30 minut
-jest oznaczony wiekiem, a wykryta usterka nie znika tylko dlatego, że czujnik zamilkł.
+Sensors transmit mostly when pressure changes, so silence while parked is normal. A reading older than 30 minutes
+is labelled with its age, and a detected fault does not disappear just because the sensor went quiet.
 
-Aplikacja jest pomocą, nie zastępuje fabrycznego TPMS ani kontroli ciśnienia manometrem.
+The app is an aid. It does not replace the factory TPMS or checking the pressure with a gauge.
