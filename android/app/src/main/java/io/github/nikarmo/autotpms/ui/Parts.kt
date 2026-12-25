@@ -63,17 +63,21 @@ fun Page(title: String, content: @Composable ColumnScope.() -> Unit) {
                 )
             }
             content()
-            Spacer(Modifier.height(116.dp).navigationBarsPadding())
+            // Clear of the tab bar.
+            Spacer(Modifier.height(132.dp).navigationBarsPadding())
         }
     }
 }
+
+/** Between the items of a section and between the pills of a choice, so that choices in a row look like one grid. */
+private val GAP = 10.dp
 
 /** A titled group that sits straight on the page. [action] goes opposite the title. */
 @Composable
 fun Section(
     title: String, hint: String? = null, action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(GAP)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
@@ -144,8 +148,7 @@ fun SoftButton(text: String, modifier: Modifier = Modifier, icon: Int? = null, a
 /** Pill-shaped single choice in equal columns, as many as the longest label leaves room for. */
 @Composable
 fun <T> Choice(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Unit) {
-    val gap = 8.dp
-    val inset = 8.dp
+    val inset = 6.dp
     val bold = LocalTextStyle.current.merge(
         TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineBreak = LineBreak.Heading),
     )
@@ -154,10 +157,10 @@ fun <T> Choice(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Un
         val widest = with(LocalDensity.current) { options.maxOf { measurer.measure(it.second, bold).size.width }.toDp() } + inset * 2
         // Four go two by two rather than three and one. Longer labels than half the width wrap.
         val most = min(options.size, if (options.size == 4) 2 else 3)
-        val columns = ((maxWidth + gap) / (widest + gap)).toInt().coerceIn(min(2, most), most)
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(gap)) {
+        val columns = ((maxWidth + GAP) / (widest + GAP)).toInt().coerceIn(min(2, most), most)
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(GAP)) {
             options.chunked(columns).forEach { row ->
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(GAP)) {
                     row.forEach { (value, label) ->
                         val on = value == selected
                         Box(

@@ -105,11 +105,13 @@ fun SettingsPage(s: AppState) {
             ) { v -> set { it.copy(accent = v) } }
             if (c.vehicleType == VehicleType.CAR) BodyCover(c.bodyCover) { v -> set { it.copy(bodyCover = v) } }
         }
-        UpdateSettings()
-        // As wide as the contents of the sections above.
-        val wide = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-        if (s.demo == null) SoftButton(stringResource(R.string.try_demo), wide, R.drawable.ic_play) { Repo.setDemo(DemoScenario.NORMAL) }
-        else SoftButton(stringResource(R.string.demo_exit), wide) { Repo.setDemo(null) }
+        // Together, because their buttons look like one group.
+        Column {
+            UpdateSettings()
+            val wide = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+            if (s.demo == null) SoftButton(stringResource(R.string.try_demo), wide, R.drawable.ic_play) { Repo.setDemo(DemoScenario.NORMAL) }
+            else SoftButton(stringResource(R.string.demo_exit), wide) { Repo.setDemo(null) }
+        }
     }
 }
 
@@ -133,20 +135,23 @@ private fun Toggle(title: Int, hint: Int?, on: Boolean, onChange: (Boolean) -> U
     }
 }
 
-/** How much of a lit tire the bodywork hides, next to a car that shows it. Never all of it: the tire is there to be seen. */
+/** How much of a lit tire the bodywork hides, next to a car that shows it. */
 @Composable
 private fun BodyCover(percent: Int, onChange: (Int) -> Unit) {
     val label = stringResource(R.string.set_cover)
     val art = LocalArt.current
     val primary = MaterialTheme.colorScheme.primary
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 20.dp)) {
+    val track = 48.dp
+    val car = 132.dp
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
+        // The space below puts the slider level with the middle of the car.
+        Column(Modifier.weight(1f).padding(end = 20.dp, bottom = (car - track) / 2)) {
             Text(label, fontSize = 16.sp, lineHeight = 20.sp)
             Text(stringResource(R.string.set_cover_hint), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.height(track), verticalAlignment = Alignment.CenterVertically) {
                 Slider(
                     percent.toFloat(), { onChange((it / 5).roundToInt() * 5) }, Modifier.weight(1f).semantics { contentDescription = label },
-                    valueRange = 0f..70f, steps = 13,
+                    valueRange = 0f..100f, steps = 19,
                     colors = SliderDefaults.colors(
                         thumbColor = primary, activeTrackColor = primary, inactiveTrackColor = softFill,
                         activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
@@ -155,7 +160,7 @@ private fun BodyCover(percent: Int, onChange: (Int) -> Unit) {
                 Text("$percent%", Modifier.widthIn(min = 56.dp), fontSize = 18.sp, letterSpacing = (-0.3).sp, textAlign = TextAlign.End, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
-        Canvas(Modifier.size(80.dp, 132.dp)) {
+        Canvas(Modifier.size(80.dp, car)) {
             val lit = mapOf(Wheel.FR to Severity.CRITICAL)
             val bounds = RectF(0f, 0f, size.width, size.height)
             drawIntoCanvas {
