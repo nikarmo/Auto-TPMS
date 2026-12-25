@@ -8,16 +8,19 @@ on:
   pull_request:
     paths:
       - 'android/**'
+      - 'site/**'
       - '.github/workflows/build-android-apk.yml'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-apk:
     name: Test & Build Debug APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -104,3 +107,41 @@ jobs:
           else
             gh release create "$TAG_NAME" "$APK_PATH" --title "AutoTPMS ${TAG_NAME}" --generate-notes
           fi
+
+      # Installed apps read version.json and download the file with the version in its name
+      - name: Prepare download page with version.json
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          APK_PATH: release-assets/AutoTPMS-${{ steps.version.outputs.file_version }}-debug.apk
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          cp "$APK_PATH" site/AutoTPMS.apk
+          cp "$APK_PATH" "site/AutoTPMS-${VERSION_CODE}.apk"
+          jq -n --argjson code "$VERSION_CODE" --arg name "$VERSION_NAME" \
+            '{versionCode: $code, versionName: $name, apk: "AutoTPMS-\($code).apk"}' | tee site/version.json
+
+      - name: Upload download page
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  publish-update:
+    name: Publish update to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build-apk
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

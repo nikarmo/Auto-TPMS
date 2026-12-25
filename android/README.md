@@ -18,6 +18,16 @@ The **Build AutoTPMS APK** workflow runs on changes to `main`, pull requests, `v
 Change the base version in `version.txt`; `versionCode` is 100 + the run number. Every build uses the same debug key,
 so a new version installs over the old one.
 
+### In-app updates
+
+A build on `main` also publishes the APK and `version.json` on the [download page](https://nikarmo.github.io/Auto-TPMS/)
+(`site/`, GitHub Pages with **GitHub Actions** as the source). The app reads `version.json` when it is opened, offers a newer
+build on the monitor and in the settings, downloads it and opens the Android installer. Nothing else uses the internet.
+
+An app installed with `adb install -i com.android.vending` may disappear from Android Auto after such an update. To keep it
+there, install new versions with [AAEnabler](https://github.com/malebuffy/aaenabler) on the phone, or from a computer with
+`adb install -r -i com.android.vending AutoTPMS.apk`.
+
 ## Android Auto
 
 - The app uses the **IOT** category. Android Auto draws the car screen from fixed templates; the car picture,

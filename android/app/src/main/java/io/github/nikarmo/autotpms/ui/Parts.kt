@@ -114,10 +114,10 @@ fun Notice(text: String, action: String?, onAction: () -> Unit) {
 }
 
 @Composable
-fun SoftButton(text: String, modifier: Modifier = Modifier, icon: Int? = null, accent: Boolean = false, onClick: () -> Unit) {
+fun SoftButton(text: String, modifier: Modifier = Modifier, icon: Int? = null, accent: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
     FilledTonalButton(
-        onClick, modifier.heightIn(min = 48.dp), shape = CircleShape,
+        onClick, modifier.heightIn(min = 48.dp), enabled = enabled, shape = CircleShape,
         colors = if (accent) ButtonDefaults.filledTonalButtonColors(primary.copy(alpha = 0.18f), primary)
         else ButtonDefaults.filledTonalButtonColors(softFill, MaterialTheme.colorScheme.onSurface),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),

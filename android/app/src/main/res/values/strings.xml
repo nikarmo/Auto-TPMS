@@ -117,4 +117,23 @@
     <string name="car_details">Tiles</string>
     <string name="car_no_sensors">No sensors yet. Add them in the app on your phone.</string>
     <string name="car_permission">Allow Bluetooth access on your phone to read the sensors.</string>
+    <string name="updates">App updates</string>
+    <string name="update_new">New version: %s</string>
+    <string name="update_installed">Installed: %s</string>
+    <string name="update_available">Available: %s</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_latest">You have the latest version.</string>
+    <string name="update_offline">Could not connect. Check your internet connection.</string>
+    <string name="update_page_down">The update page is not working right now. Try again later.</string>
+    <string name="update_downloading">Downloading… %d%%</string>
+    <string name="update_allow">Allow AutoTPMS to install apps, then come back here.</string>
+    <string name="update_confirm">Confirm the installation in the Android window.</string>
+    <string name="update_failed">The update could not be downloaded. Try again.</string>
+    <string name="update_aa_warning">After a normal update the app may disappear from Android Auto. To keep it there, use one of these instead of the Update button:</string>
+    <string name="update_aa_phone">On the phone: download the APK, then open AAEnabler and choose the file.</string>
+    <string name="update_aa_download">Download APK</string>
+    <string name="update_aa_computer">From a computer: download the same file there and run:</string>
 </resources>

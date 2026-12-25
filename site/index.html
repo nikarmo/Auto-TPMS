@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AutoTPMS</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 16px;
+    padding: 24px; box-sizing: border-box; text-align: center; color: #f1f3f8; font-family: system-ui, sans-serif;
+    background: #000 radial-gradient(circle at 50% 0, #101a2c, #0a111d 45%, #000 90%) no-repeat; }
+  h1, p { margin: 0; }
+  p { color: #9aa3b3; }
+  a { padding: 16px 28px; border-radius: 28px; background: rgba(138, 180, 248, .2); color: #8ab4f8; font-weight: 600; text-decoration: none; }
+</style>
+</head>
+<body>
+  <h1>AutoTPMS</h1>
+  <p>Tire pressure from Bluetooth sensors, on the phone and in Android Auto.</p>
+  <a href="AutoTPMS.apk">Download for Android 12 or newer</a>
+  <p id="version"></p>
+<script>
+  fetch('version.json', { cache: 'no-store' })
+    .then((r) => r.json())
+    .then((v) => { document.getElementById('version').textContent = 'Version ' + v.versionName; })
+    .catch(() => {});
+</script>
+</body>
+</html>

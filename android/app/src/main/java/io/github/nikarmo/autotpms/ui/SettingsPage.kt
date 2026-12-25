@@ -99,6 +99,7 @@ fun SettingsPage(s: AppState) {
                 ), c.accent,
             ) { v -> set { it.copy(accent = v) } }
         }
+        UpdateSettings()
         if (s.demo == null) SoftButton(stringResource(R.string.try_demo), Modifier.fillMaxWidth(), R.drawable.ic_play) { Repo.setDemo(DemoScenario.NORMAL) }
         else SoftButton(stringResource(R.string.demo_exit), Modifier.fillMaxWidth()) { Repo.setDemo(null) }
     }

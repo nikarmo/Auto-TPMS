@@ -116,4 +116,23 @@
     <string name="car_details">Kafelki</string>
     <string name="car_no_sensors">Nie ma jeszcze czujników. Dodaj je w aplikacji na telefonie.</string>
     <string name="car_permission">Zezwól na telefonie na dostęp do Bluetooth, aby odczytać czujniki.</string>
+    <string name="updates">Aktualizacje aplikacji</string>
+    <string name="update_new">Nowa wersja: %s</string>
+    <string name="update_installed">Zainstalowana: %s</string>
+    <string name="update_available">Dostępna: %s</string>
+    <string name="update_now">Aktualizuj</string>
+    <string name="update_later">Później</string>
+    <string name="update_check">Sprawdź aktualizacje</string>
+    <string name="update_checking">Sprawdzam…</string>
+    <string name="update_latest">Masz najnowszą wersję.</string>
+    <string name="update_offline">Nie udało się połączyć. Sprawdź połączenie z internetem.</string>
+    <string name="update_page_down">Strona z aktualizacjami teraz nie działa. Spróbuj później.</string>
+    <string name="update_downloading">Pobieranie… %d%%</string>
+    <string name="update_allow">Zezwól AutoTPMS na instalowanie aplikacji i wróć tutaj.</string>
+    <string name="update_confirm">Potwierdź instalację w okienku Androida.</string>
+    <string name="update_failed">Nie udało się pobrać aktualizacji. Spróbuj ponownie.</string>
+    <string name="update_aa_warning">Po zwykłej aktualizacji aplikacja może zniknąć z Android Auto. Żeby tam została, zamiast przycisku „Aktualizuj” użyj jednego z tych sposobów:</string>
+    <string name="update_aa_phone">W telefonie: pobierz APK, potem otwórz AAEnabler i wybierz ten plik.</string>
+    <string name="update_aa_download">Pobierz APK</string>
+    <string name="update_aa_computer">Z komputera: pobierz tam ten sam plik i uruchom:</string>
 </resources>
