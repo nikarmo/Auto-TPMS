@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,9 +43,13 @@ fun SettingsPage(s: AppState) {
 
     Page(stringResource(R.string.tab_settings)) {
         Section(stringResource(R.string.set_vehicle)) {
-            OutlinedTextField(
+            TextField(
                 c.vehicleName, { name -> set { it.copy(vehicleName = name.take(30)) } }, Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.set_name)) }, singleLine = true, shape = RoundedCornerShape(18.dp),
+                label = { Text(stringResource(R.string.set_name)) }, singleLine = true, shape = RoundedCornerShape(20.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = softFill, unfocusedContainerColor = softFill,
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                ),
             )
             Choice(
                 listOf(VehicleType.CAR to stringResource(R.string.set_car), VehicleType.MOTORCYCLE to stringResource(R.string.set_moto)), c.vehicleType,
@@ -109,7 +114,13 @@ private fun Toggle(title: Int, hint: Int?, on: Boolean, onChange: (Boolean) -> U
             Text(stringResource(title), fontSize = 16.sp)
             if (hint != null) Text(stringResource(hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(on, null)
+        Switch(
+            on, null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.primary, checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant, uncheckedTrackColor = softFill, uncheckedBorderColor = Color.Transparent,
+            ),
+        )
     }
 }
 
@@ -120,12 +131,12 @@ private fun Stepper(label: String, value: String, onStep: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f).padding(end = 8.dp), fontSize = 16.sp, lineHeight = 20.sp)
         FilledTonalIconButton({ onStep(-1) }, Modifier.size(48.dp).semantics { contentDescription = less }, shape = CircleShape, colors = stepperColors()) { Text("−", fontSize = 20.sp) }
-        Text(value, Modifier.width(82.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(value, Modifier.width(88.dp), fontSize = 18.sp, letterSpacing = (-0.3).sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Medium, maxLines = 1)
         FilledTonalIconButton({ onStep(1) }, Modifier.size(48.dp).semantics { contentDescription = more }, shape = CircleShape, colors = stepperColors()) { Text("+", fontSize = 20.sp) }
     }
 }
 
 @Composable
 private fun stepperColors() = IconButtonDefaults.filledTonalIconButtonColors(
-    MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface,
+    softFill, MaterialTheme.colorScheme.onSurface,
 )

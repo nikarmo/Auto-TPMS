@@ -40,9 +40,9 @@ import kotlin.math.abs
 
 /** Scrolling page with a tall One UI style heading that leaves content within thumb reach. */
 @Composable
-fun Page(title: String, subtitle: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Page(title: String, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().nightPage().verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -57,17 +57,32 @@ fun Page(title: String, subtitle: String? = null, modifier: Modifier = Modifier,
     }
 }
 
+/** A titled group that sits straight on the page. [action] goes opposite the title. */
 @Composable
-fun Section(title: String? = null, hint: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().card(RoundedCornerShape(28.dp)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        if (title != null) Column {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            if (hint != null) Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
+fun Section(
+    title: String, hint: String? = null, action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (hint != null) Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            // Lines the label of a text button up with the edge of the content.
+            if (action != null) Box(Modifier.offset(x = 12.dp)) { action() }
         }
         content()
+    }
+}
+
+/** Rows parted by hairlines. */
+@Composable
+fun <T> Rows(items: List<T>, row: @Composable (T) -> Unit) {
+    Column {
+        items.forEachIndexed { i, item ->
+            if (i > 0) HorizontalDivider(color = softFill)
+            Box(Modifier.padding(vertical = 8.dp)) { row(item) }
+        }
     }
 }
 
@@ -89,7 +104,7 @@ fun StatusLine(severity: Severity, text: String, modifier: Modifier = Modifier, 
 @Composable
 fun Notice(text: String, action: String?, onAction: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(softFill)
             .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp).heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -99,10 +114,12 @@ fun Notice(text: String, action: String?, onAction: () -> Unit) {
 }
 
 @Composable
-fun SoftButton(text: String, modifier: Modifier = Modifier, icon: Int? = null, onClick: () -> Unit) {
+fun SoftButton(text: String, modifier: Modifier = Modifier, icon: Int? = null, accent: Boolean = false, onClick: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
     FilledTonalButton(
         onClick, modifier.heightIn(min = 48.dp), shape = CircleShape,
-        colors = ButtonDefaults.filledTonalButtonColors(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface),
+        colors = if (accent) ButtonDefaults.filledTonalButtonColors(primary.copy(alpha = 0.18f), primary)
+        else ButtonDefaults.filledTonalButtonColors(softFill, MaterialTheme.colorScheme.onSurface),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     ) {
         if (icon != null) {
@@ -122,14 +139,14 @@ fun <T> Choice(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Un
             val on = value == selected
             Box(
                 Modifier.clip(CircleShape)
-                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else softFill)
                     .selectable(on, role = Role.RadioButton) { onSelect(value) }
                     .heightIn(min = 44.dp).padding(horizontal = 17.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    label, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    label, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
@@ -140,7 +157,7 @@ fun <T> Choice(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Un
 @Composable
 fun Trend(
     window: TrendArt.Window?, range: ClosedFloatingPointRange<Double>, target: Double, name: String,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier, showLatest: Boolean = true,
 ) {
     val fmt = LocalFormatter.current
     val art = LocalArt.current
@@ -156,11 +173,9 @@ fun Trend(
     val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(shown.time))
     val description = "$name: ${fmt.pressure(shown.kpa)}, $time"
     Column(modifier) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            Text(
-                if (selected == null) fmt.pressure(shown.kpa) else "${fmt.pressureValue(shown.kpa)} · ${fmt.temperature(shown.tempC)} · $time",
-                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-            )
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp).heightIn(min = 34.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            if (selected == null) Text(if (showLatest) fmt.pressureValue(shown.kpa) else "", fontSize = 26.sp, lineHeight = 30.sp, letterSpacing = (-0.6).sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            else Text("${fmt.pressureValue(shown.kpa)} · ${fmt.temperature(shown.tempC)} · $time", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             // Names the dashed reference line.
             if (selected == null) Text("┄ ${fmt.pressure(target)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
