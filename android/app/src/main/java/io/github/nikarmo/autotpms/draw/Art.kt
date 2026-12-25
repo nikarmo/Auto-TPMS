@@ -29,8 +29,8 @@ data class ArtColors(
     val ink: Int, val muted: Int, val grid: Int, val ok: Int, val warning: Int, val critical: Int, val accent: Int,
     /** Vehicle: paint and its light end, windows, small parts, edges (drawn faintly) and the shadow underneath. */
     val body: Int, val sheen: Int, val glass: Int, val bodyEdge: Int, val line: Int, val shadow: Int,
-    /** Strength of the light spilling from a wheel in trouble, 0-255. */
-    val glow: Int,
+    /** Strength of the light spilling from a wheel in trouble, 0-255, and the lip of the arch around it. */
+    val glow: Int, val arch: Int,
     /** See [Config.bodyCover]. */
     val bodyCover: Int = Config().bodyCover,
 ) {
@@ -46,13 +46,13 @@ data class ArtColors(
             ink = 0xFFF1F3F8.toInt(), muted = 0xFF98A0AF.toInt(), grid = 0xFF303540.toInt(),
             ok = 0xFF4CD08E.toInt(), warning = 0xFFFBB315.toInt(), critical = 0xFFFF6B68.toInt(), accent = 0xFF8AB4F8.toInt(),
             body = 0xFF20252F.toInt(), sheen = 0xFF6E7885.toInt(), glass = 0xFF35435C.toInt(), bodyEdge = 0xFF4A5264.toInt(),
-            line = 0xFFD5DEE8.toInt(), shadow = 0x00000000, glow = 112,
+            line = 0xFFD5DEE8.toInt(), shadow = 0x00000000, glow = 112, arch = 0xFF3B414C.toInt(),
         )
         val Light = ArtColors(
             ink = 0xFF14171D.toInt(), muted = 0xFF626A78.toInt(), grid = 0xFFE1E4EB.toInt(),
             ok = 0xFF12834C.toInt(), warning = 0xFFB26A00.toInt(), critical = 0xFFD0302F.toInt(), accent = 0xFF1A66D0.toInt(),
             body = 0xFFF0F2F7.toInt(), sheen = 0xFFFFFFFF.toInt(), glass = 0xFFC5D3EA.toInt(), bodyEdge = 0xFFB4BBC9.toInt(),
-            line = 0xFF566070.toInt(), shadow = 0x4A8B98B0, glow = 64,
+            line = 0xFF566070.toInt(), shadow = 0x4A8B98B0, glow = 64, arch = 0xFFC3C9D3.toInt(),
         )
     }
 }
@@ -190,7 +190,7 @@ object VehicleArt {
         canvas.clipPath(carBody)
         wheels.forEach { r ->
             val arch = RectF(r).apply { inset(-3.2f, -4f) }
-            canvas.drawRoundRect(arch, 7f, 7f, paint(withAlpha(c.line, 70), 0.8f))
+            canvas.drawRoundRect(arch, 7f, 7f, paint(c.arch, 0.9f))
         }
         canvas.restore()
         canvas.drawPath(carBody, paint(withAlpha(c.line, 40), 0.8f))
