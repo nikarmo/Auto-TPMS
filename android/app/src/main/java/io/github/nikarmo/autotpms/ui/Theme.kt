@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.nikarmo.autotpms.Formatter
 import io.github.nikarmo.autotpms.core.Accent
@@ -95,7 +96,7 @@ fun TpmsTheme(config: Config, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = scheme,
         typography = d.copy(
-            headlineLarge = TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
+            headlineLarge = TextStyle(fontSize = 32.sp, lineHeight = 1.2.em, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
             titleMedium = d.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
         ),
     ) {

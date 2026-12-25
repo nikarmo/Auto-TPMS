@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,8 +63,8 @@ fun MonitorPage(s: AppState, now: Long, onAddSensors: () -> Unit) {
             return@Page
         }
 
-        ScanNotice(s)
         Hero(s, now) { opened = it }
+        ScanNotice(s)
         Summary(s, now)
         UpdateNotice()
 
@@ -123,7 +124,7 @@ private fun VehiclePicture(s: AppState, now: Long, modifier: Modifier, glow: Boo
     val art = LocalArt.current
     val type = s.config.vehicleType
     val severities = s.config.wheels.associateWith { if (glow) s.code(it, now).severity else Severity.UNKNOWN }
-    Canvas(modifier) {
+    Canvas(modifier.testTag("vehicle")) {
         val bounds = RectF(0f, 0f, size.width, size.height)
         drawIntoCanvas {
             if (glow) VehicleArt.glow(it.nativeCanvas, bounds, type, severities, art, 300.dp.toPx())
