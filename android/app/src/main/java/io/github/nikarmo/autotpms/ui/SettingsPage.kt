@@ -1,0 +1,131 @@
+package io.github.nikarmo.autotpms.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.nikarmo.autotpms.KPA_PER_PSI
+import io.github.nikarmo.autotpms.MonitorService
+import io.github.nikarmo.autotpms.R
+import io.github.nikarmo.autotpms.core.*
+import io.github.nikarmo.autotpms.data.AppState
+import io.github.nikarmo.autotpms.data.Repo
+import kotlin.math.roundToInt
+
+@Composable
+fun SettingsPage(s: AppState) {
+    val c = s.config
+    val fmt = LocalFormatter.current
+    val context = LocalContext.current
+    val set = Repo::updateConfig
+    // One tap is the smallest step people quote in the chosen unit.
+    val step = when (c.pressureUnit) {
+        PressureUnit.BAR -> 5.0
+        PressureUnit.PSI -> KPA_PER_PSI
+        PressureUnit.KPA -> 5.0
+    }
+    fun bump(kpa: Double, by: Int, range: ClosedFloatingPointRange<Double>) =
+        (((kpa / step).roundToInt() + by) * step).coerceIn(range)
+
+    Page(stringResource(R.string.tab_settings)) {
+        Section(stringResource(R.string.set_vehicle)) {
+            OutlinedTextField(
+                c.vehicleName, { name -> set { it.copy(vehicleName = name.take(30)) } }, Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.set_name)) }, singleLine = true, shape = RoundedCornerShape(18.dp),
+            )
+            Choice(
+                listOf(VehicleType.CAR to stringResource(R.string.set_car), VehicleType.MOTORCYCLE to stringResource(R.string.set_moto)), c.vehicleType,
+            ) { v -> set { it.copy(vehicleType = v) } }
+            if (c.vehicleType == VehicleType.CAR) Toggle(R.string.set_spare, null, c.includeSpare) { v -> set { it.copy(includeSpare = v) } }
+        }
+        Section(stringResource(R.string.set_pressures), stringResource(R.string.set_pressures_hint)) {
+            val range = 100.0..900.0
+            Stepper(stringResource(R.string.set_front), fmt.pressure(c.frontTargetKpa)) { d -> set { it.copy(frontTargetKpa = bump(it.frontTargetKpa, d, range)) } }
+            Stepper(stringResource(R.string.set_rear), fmt.pressure(c.rearTargetKpa)) { d -> set { it.copy(rearTargetKpa = bump(it.rearTargetKpa, d, range)) } }
+            if (Wheel.SPARE in c.wheels) {
+                Stepper(stringResource(R.string.wheel_spare), fmt.pressure(c.spareTargetKpa)) { d -> set { it.copy(spareTargetKpa = bump(it.spareTargetKpa, d, range)) } }
+            }
+        }
+        Section(stringResource(R.string.set_alerts)) {
+            Stepper(stringResource(R.string.set_low), fmt.pressure(c.lowOffsetKpa)) { d ->
+                set { it.copy(lowOffsetKpa = bump(it.lowOffsetKpa, d, 10.0..it.criticalOffsetKpa - step)) }
+            }
+            Stepper(stringResource(R.string.set_critical), fmt.pressure(c.criticalOffsetKpa)) { d ->
+                set { it.copy(criticalOffsetKpa = bump(it.criticalOffsetKpa, d, it.lowOffsetKpa + step..200.0)) }
+            }
+            Stepper(stringResource(R.string.set_high), fmt.pressure(c.highOffsetKpa)) { d -> set { it.copy(highOffsetKpa = bump(it.highOffsetKpa, d, 20.0..200.0)) } }
+            Stepper(stringResource(R.string.set_leak), fmt.pressure(c.leakKpaPerMin)) { d -> set { it.copy(leakKpaPerMin = bump(it.leakKpaPerMin, d, 5.0..60.0)) } }
+            Stepper(stringResource(R.string.set_temp), fmt.temperature(c.highTempC)) { d -> set { it.copy(highTempC = (it.highTempC + d * 5).coerceIn(40.0, 110.0)) } }
+            Toggle(R.string.set_sound, null, c.soundAlerts) { v -> set { it.copy(soundAlerts = v) } }
+            Toggle(R.string.set_background, R.string.set_background_hint, c.backgroundMonitoring) { v ->
+                set { it.copy(backgroundMonitoring = v) }
+                MonitorService.sync(context)
+            }
+        }
+        Section(stringResource(R.string.set_units)) {
+            Choice(listOf(PressureUnit.BAR to "bar", PressureUnit.PSI to "psi", PressureUnit.KPA to "kPa"), c.pressureUnit) { v -> set { it.copy(pressureUnit = v) } }
+            Choice(listOf(TemperatureUnit.C to "°C", TemperatureUnit.F to "°F"), c.temperatureUnit) { v -> set { it.copy(temperatureUnit = v) } }
+        }
+        Section(stringResource(R.string.set_look)) {
+            Choice(
+                listOf(
+                    ThemeMode.SYSTEM to stringResource(R.string.theme_system), ThemeMode.DARK to stringResource(R.string.theme_dark),
+                    ThemeMode.LIGHT to stringResource(R.string.theme_light),
+                ), c.theme,
+            ) { v -> set { it.copy(theme = v) } }
+            Choice(
+                listOf(
+                    Accent.SKY to stringResource(R.string.accent_sky), Accent.SAGE to stringResource(R.string.accent_sage),
+                    Accent.AMBER to stringResource(R.string.accent_amber), Accent.VIOLET to stringResource(R.string.accent_violet),
+                    Accent.DYNAMIC to stringResource(R.string.accent_dynamic),
+                ), c.accent,
+            ) { v -> set { it.copy(accent = v) } }
+        }
+        if (s.demo == null) SoftButton(stringResource(R.string.try_demo), Modifier.fillMaxWidth(), R.drawable.ic_play) { Repo.setDemo(DemoScenario.NORMAL) }
+        else SoftButton(stringResource(R.string.demo_exit), Modifier.fillMaxWidth()) { Repo.setDemo(null) }
+    }
+}
+
+@Composable
+private fun Toggle(title: Int, hint: Int?, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(stringResource(title), fontSize = 16.sp)
+            if (hint != null) Text(stringResource(hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(on, null)
+    }
+}
+
+@Composable
+private fun Stepper(label: String, value: String, onStep: (Int) -> Unit) {
+    val less = "${stringResource(R.string.decrease)}: $label"
+    val more = "${stringResource(R.string.increase)}: $label"
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f).padding(end = 8.dp), fontSize = 16.sp, lineHeight = 20.sp)
+        FilledTonalIconButton({ onStep(-1) }, Modifier.size(48.dp).semantics { contentDescription = less }, shape = CircleShape, colors = stepperColors()) { Text("−", fontSize = 20.sp) }
+        Text(value, Modifier.width(82.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        FilledTonalIconButton({ onStep(1) }, Modifier.size(48.dp).semantics { contentDescription = more }, shape = CircleShape, colors = stepperColors()) { Text("+", fontSize = 20.sp) }
+    }
+}
+
+@Composable
+private fun stepperColors() = IconButtonDefaults.filledTonalIconButtonColors(
+    MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface,
+)

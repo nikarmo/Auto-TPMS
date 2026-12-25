@@ -1,0 +1,81 @@
+package io.github.nikarmo.autotpms.ui
+
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import io.github.nikarmo.autotpms.Formatter
+import io.github.nikarmo.autotpms.core.Accent
+import io.github.nikarmo.autotpms.core.Config
+import io.github.nikarmo.autotpms.core.ThemeMode
+import io.github.nikarmo.autotpms.draw.ArtColors
+
+val LocalArt = staticCompositionLocalOf { ArtColors.Dark }
+val LocalFormatter = staticCompositionLocalOf<Formatter> { error("No formatter") }
+
+fun accentColor(accent: Accent, dark: Boolean): Color = when (accent) {
+    Accent.SKY, Accent.DYNAMIC -> if (dark) Color(0xFF8AB4F8) else Color(0xFF1A66D0)
+    Accent.SAGE -> if (dark) Color(0xFF7ADBA7) else Color(0xFF146C43)
+    Accent.AMBER -> if (dark) Color(0xFFF6B76B) else Color(0xFF9A4F0A)
+    Accent.VIOLET -> if (dark) Color(0xFFC5B4FF) else Color(0xFF6A4CCB)
+}
+
+@Composable
+fun isDark(config: Config) = when (config.theme) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.DARK -> true
+    ThemeMode.LIGHT -> false
+}
+
+@Composable
+fun TpmsTheme(config: Config, content: @Composable () -> Unit) {
+    val dark = isDark(config)
+    val context = LocalContext.current
+    val accent = if (config.accent == Accent.DYNAMIC && Build.VERSION.SDK_INT >= 31) {
+        (if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).primary
+    } else accentColor(config.accent, dark)
+    val scheme = if (dark) darkColorScheme(
+        primary = accent, onPrimary = Color(0xFF0B111C),
+        background = Color(0xFF07080B), onBackground = Color(0xFFF1F3F8),
+        surface = Color(0xFF07080B), onSurface = Color(0xFFF1F3F8), onSurfaceVariant = Color(0xFF98A0AF),
+        surfaceContainer = Color(0xFF15181F), surfaceContainerHigh = Color(0xFF20242D), surfaceContainerHighest = Color(0xFF2B303B),
+        surfaceContainerLow = Color(0xFF15181F),
+        outlineVariant = Color(0xFF262B35), error = Color(0xFFFF6B68),
+    ) else lightColorScheme(
+        primary = accent, onPrimary = Color.White,
+        background = Color(0xFFF1F2F6), onBackground = Color(0xFF14171D),
+        surface = Color(0xFFF1F2F6), onSurface = Color(0xFF14171D), onSurfaceVariant = Color(0xFF5D6573),
+        surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFEEF0F5), surfaceContainerHighest = Color(0xFFE1E4EB),
+        surfaceContainerLow = Color.White,
+        outlineVariant = Color(0xFFE4E7EE), error = Color(0xFFD0302F),
+    )
+    val base = if (dark) ArtColors.Dark else ArtColors.Light
+    val art = remember(dark, accent) {
+        with(base) { ArtColors(ink, muted, grid, body, bodyEdge, glass, accent.toArgb(), ok, warning, critical) }
+    }
+    val formatter = remember(context, config) { Formatter(context, config) }
+    val d = Typography()
+    MaterialTheme(
+        colorScheme = scheme,
+        typography = d.copy(
+            headlineLarge = TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
+            titleMedium = d.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+        ),
+    ) {
+        CompositionLocalProvider(LocalArt provides art, LocalFormatter provides formatter, content = content)
+    }
+}
