@@ -3,6 +3,8 @@ package io.github.nikarmo.autotpms.car
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.RectF
 import android.text.SpannableString
 import android.text.Spanned
 import androidx.car.app.CarAppService
@@ -11,6 +13,8 @@ import androidx.car.app.Screen
 import androidx.car.app.ScreenManager
 import androidx.car.app.Session
 import androidx.car.app.model.*
+import androidx.car.app.navigation.model.MapController
+import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.car.app.validation.HostValidator
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -27,8 +31,10 @@ import io.github.nikarmo.autotpms.data.AppState
 import io.github.nikarmo.autotpms.data.Repo
 import io.github.nikarmo.autotpms.data.ScanStatus
 import io.github.nikarmo.autotpms.draw.ArtColors
+import io.github.nikarmo.autotpms.draw.CarArt
 import io.github.nikarmo.autotpms.draw.TrendArt
 import io.github.nikarmo.autotpms.draw.VehicleArt
+import io.github.nikarmo.autotpms.draw.WheelInfo
 import io.github.nikarmo.autotpms.draw.WheelLabel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -54,7 +60,11 @@ class TpmsSession : Session() {
         })
     }
 
-    override fun onCreateScreen(intent: Intent): Screen = DashboardScreen(carContext)
+    override fun onCreateScreen(intent: Intent): Screen {
+        val canvas = CarCanvas(carContext)
+        canvas.open()
+        return DashboardScreen(carContext, canvas)
+    }
 
     override fun onNewIntent(intent: Intent) {
         carContext.getCarService(ScreenManager::class.java).popToRoot()
@@ -71,14 +81,23 @@ class TpmsSession : Session() {
  * Hosts allow a handful of "new" templates per task but unlimited refreshes. A template counts as a refresh
  * only while its title, row count and row titles stay the same, so live values go in row text and images.
  */
-abstract class LiveScreen(carContext: CarContext) : Screen(carContext) {
+abstract class LiveScreen(carContext: CarContext, protected val canvas: CarCanvas? = null) : Screen(carContext) {
+    /** Drawn by the app itself behind the card, while the host allows it. */
+    protected open val scene: Scene? = null
+
+    protected val drawsItself get() = scene != null && canvas?.available == true
+
     init {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                if (drawsItself) canvas?.scene = scene
                 var shown: Any? = null
                 while (true) {
                     val key = visible(Repo.state.value, Repo.clock())
-                    if (shown != null && key != shown) invalidate()
+                    if (shown != null && key != shown) {
+                        canvas?.draw()
+                        invalidate()
+                    }
                     shown = key
                     delay(REFRESH_MS)
                 }
@@ -104,6 +123,19 @@ abstract class LiveScreen(carContext: CarContext) : Screen(carContext) {
         Severity.CRITICAL -> CarColor.RED
     }
 
+    protected fun colored(text: String, severity: Severity): CharSequence = SpannableString(text).apply {
+        if (severity >= Severity.WARNING) setSpan(ForegroundCarColorSpan.create(carColor(severity)), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
+    protected fun header(title: String, start: Action): Header = Header.Builder().setTitle(title).setStartHeaderAction(start).build()
+
+    /** Puts [card] over the drawing. The pan action is what makes the host pass on taps. */
+    protected fun overScene(card: Template): Template = MapWithContentTemplate.Builder().setContentTemplate(card).setMapController(
+        MapController.Builder().setMapActionStrip(
+            ActionStrip.Builder().addAction(Action.Builder(Action.PAN).setIcon(icon(R.drawable.ic_pan)).build()).build()
+        ).build()
+    ).build()
+
     /** "2.41 bar · 31°C · Low pressure", with the fault coloured. */
     protected fun summary(tire: TireState, code: Code, fmt: Formatter, now: Long): CharSequence {
         val p = tire.packet ?: return fmt.code(code)
@@ -125,7 +157,36 @@ abstract class LiveScreen(carContext: CarContext) : Screen(carContext) {
     }
 }
 
-class DashboardScreen(carContext: CarContext) : LiveScreen(carContext) {
+/** Start screen: the phone's monitor behind a small card, or a plain list where the host does not lend its surface. */
+class DashboardScreen(carContext: CarContext, canvas: CarCanvas? = null) : LiveScreen(carContext, canvas) {
+    override val scene = object : Scene {
+        override fun draw(canvas: Canvas, area: RectF, dp: Float) {
+            val s = Repo.state.value
+            CarArt.monitor(canvas, area, s.config.vehicleType, if (mode(s) == Mode.DASHBOARD) labels(s) else emptyList(), dp)
+        }
+
+        override fun tap(area: RectF, x: Float, y: Float) {
+            val s = Repo.state.value
+            if (mode(s) == Mode.DASHBOARD) CarArt.wheelAt(area, s.config.vehicleType, x, y)?.let(::openWheels)
+        }
+    }
+
+    init {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                delay(SURFACE_WAIT_MS)
+                if (drawsItself && canvas?.received == false) {
+                    canvas.giveUp()
+                    invalidate()
+                }
+            }
+        }
+    }
+
+    private fun openWheels(wheel: Wheel) {
+        if (screenManager.top === this) screenManager.push(WheelsScreen(carContext, canvas!!, wheel))
+    }
+
     private enum class Mode { DASHBOARD, NEEDS_PERMISSION, NO_SENSORS }
 
     private fun mode(s: AppState) = when {
@@ -143,7 +204,7 @@ class DashboardScreen(carContext: CarContext) : LiveScreen(carContext) {
     override fun onGetTemplate(): Template {
         val s = Repo.state.value
         return when (mode(s)) {
-            Mode.DASHBOARD -> dashboard(s)
+            Mode.DASHBOARD -> if (drawsItself) overScene(card(s)) else dashboard(s)
             Mode.NEEDS_PERMISSION -> message(R.string.car_permission, R.drawable.ic_bluetooth, action(R.string.allow) {
                 carContext.requestPermissions(TpmsScanner.PERMISSIONS.toList()) { _, _ ->
                     TpmsScanner.acquire(TpmsScanner.Client.CAR)
@@ -160,23 +221,57 @@ class DashboardScreen(carContext: CarContext) : LiveScreen(carContext) {
     private fun action(title: Int, onClick: () -> Unit): Action =
         Action.Builder().setTitle(text(title)).setOnClickListener(ParkedOnlyOnClickListener.create(onClick)).build()
 
-    private fun message(body: Int, icon: Int, action: Action): Template =
-        MessageTemplate.Builder(text(body)).setTitle(text(R.string.app_name)).setHeaderAction(Action.APP_ICON)
-            .setIcon(icon(icon)).addAction(action).build()
+    private fun message(body: Int, icon: Int, action: Action): Template {
+        val message = MessageTemplate.Builder(text(body)).setIcon(icon(icon)).addAction(action)
+        return if (drawsItself) overScene(message.setHeader(header(text(R.string.app_name), Action.APP_ICON)).build())
+        else message.setTitle(text(R.string.app_name)).setHeaderAction(Action.APP_ICON).build()
+    }
+
+    private fun title(s: AppState) = if (s.demo != null) text(R.string.demo_active) else s.config.vehicleName.ifBlank { text(R.string.app_name) }
+
+    private fun exitDemo() = Action.Builder().setTitle(text(R.string.demo_exit)).setOnClickListener { Repo.setDemo(null); invalidate() }.build()
+
+    /** Only what the drawing does not say. Row titles stay put, so every change counts as a refresh. */
+    private fun card(s: AppState): Template {
+        val fmt = Formatter(carContext, s.config)
+        val lines = fmt.summary(s, Repo.clock())
+        val worst = lines.first()
+        val state = Row.Builder().setTitle(text(R.string.car_state))
+            .setImage(icon(if (worst.severity == Severity.OK) R.drawable.ic_check else R.drawable.ic_warning, carColor(worst.severity)), Row.IMAGE_TYPE_ICON)
+        state.addText(colored(worst.title, worst.severity))
+        if (lines.size > 1) state.addText(colored("${lines[1].title} · ${lines[1].detail}", lines[1].severity))
+        else if (worst.severity >= Severity.WARNING) state.addText(worst.detail)
+        val pane = Pane.Builder().addRow(state.build())
+            .addRow(Row.Builder().setTitle(text(R.string.target)).addText(fmt.targets()).setImage(icon(R.drawable.ic_gauge), Row.IMAGE_TYPE_ICON).build())
+            .addAction(
+                Action.Builder().setTitle(text(R.string.car_wheels)).setIcon(icon(R.drawable.ic_tire))
+                    .setOnClickListener { openWheels(s.faults().firstOrNull()?.first ?: Wheel.FL) }.build()
+            )
+        if (s.demo != null) pane.addAction(exitDemo())
+        return PaneTemplate.Builder(pane.build()).setHeader(header(title(s), Action.APP_ICON)).build()
+    }
+
+    private fun labels(s: AppState): List<WheelLabel> {
+        val now = Repo.clock()
+        val fmt = Formatter(carContext, s.config)
+        return s.activeTires.map {
+            val p = it.packet
+            val code = s.code(it.wheel, now)
+            val stale = it.isStale(now)
+            val detail = when {
+                p == null -> fmt.code(code)
+                stale -> fmt.ago(it.lastSeen, now)
+                else -> fmt.temperature(p.temperatureC)
+            }
+            WheelLabel(it.wheel, fmt.wheel(it.wheel), p?.let { fmt.pressureValue(p.pressureKpa) } ?: "–", detail, code.severity, p == null || stale)
+        }
+    }
 
     private fun dashboard(s: AppState): Template {
         val now = Repo.clock()
         val fmt = Formatter(carContext, s.config)
-        val labels = s.activeTires.map {
-            WheelLabel(
-                it.wheel,
-                it.packet?.let { p -> fmt.pressureValue(p.pressureKpa) } ?: "–",
-                it.packet?.let { p -> fmt.temperature(p.temperatureC) } ?: "",
-                s.code(it.wheel, now).severity,
-            )
-        }
         val pane = Pane.Builder()
-            .setImage(CarIcon.Builder(IconCompat.createWithBitmap(VehicleArt.dashboard(IMAGE_PX, s.config.vehicleType, labels, colors))).build())
+            .setImage(CarIcon.Builder(IconCompat.createWithBitmap(VehicleArt.dashboard(IMAGE_PX, s.config.vehicleType, labels(s), colors))).build())
         // A pane fits four rows; the spare is drawn on the car and has its own tile.
         s.activeTires.filter { it.wheel != Wheel.SPARE }.forEach {
             val code = s.code(it.wheel, now)
@@ -189,18 +284,62 @@ class DashboardScreen(carContext: CarContext) : LiveScreen(carContext) {
             Action.Builder().setTitle(text(R.string.car_details)).setIcon(icon(R.drawable.ic_grid))
                 .setOnClickListener { screenManager.push(TilesScreen(carContext)) }.build()
         )
-        if (s.demo != null) {
-            pane.addAction(
-                Action.Builder().setTitle(text(R.string.demo_exit)).setOnClickListener { Repo.setDemo(null); invalidate() }.build()
-            )
-        }
-        val title = if (s.demo != null) text(R.string.demo_active) else s.config.vehicleName.ifBlank { text(R.string.app_name) }
-        return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.APP_ICON).build()
+        if (s.demo != null) pane.addAction(exitDemo())
+        return PaneTemplate.Builder(pane.build()).setTitle(title(s)).setHeaderAction(Action.APP_ICON).build()
     }
 
     companion object {
         /** Under 1 MB as ARGB, which is what a binder transaction can carry. */
         const val IMAGE_PX = 480
+        private const val SURFACE_WAIT_MS = 5000L
+    }
+}
+
+/** The wheels in a list, the chosen one drawn beside it like the phone's wheel details. */
+class WheelsScreen(carContext: CarContext, canvas: CarCanvas, private var wheel: Wheel) : LiveScreen(carContext, canvas) {
+    override val scene = object : Scene {
+        override fun draw(canvas: Canvas, area: RectF, dp: Float) = CarArt.wheel(canvas, area, info(Repo.state.value), dp)
+    }
+
+    private fun info(s: AppState): WheelInfo {
+        val now = Repo.clock()
+        val fmt = Formatter(carContext, s.config)
+        val tire = s.tires.getValue(wheel)
+        val p = tire.packet
+        val code = s.code(wheel, now)
+        return WheelInfo(
+            fmt.wheel(wheel), p?.let { fmt.pressureValue(it.pressureKpa) } ?: "–", if (p != null) fmt.pressureUnit else "",
+            fmt.code(code), code.severity, fmt.pressure(s.config.targetKpa(wheel)), s.config.targetKpa(wheel),
+            listOf(
+                text(R.string.temperature) to (p?.let { fmt.temperature(it.temperatureC) } ?: "–"),
+                text(R.string.battery) to (p?.batteryPercent?.let { "$it%" } ?: "–"),
+                text(R.string.last_reading) to (if (p != null) fmt.ago(tire.lastSeen, now) else "–"),
+            ),
+            tire.history,
+        )
+    }
+
+    override fun visible(s: AppState, now: Long): Any {
+        val fmt = Formatter(carContext, s.config)
+        return s.activeTires.map { summary(it, s.code(it.wheel, now), fmt, now).toString() to it.history.size }
+    }
+
+    override fun onGetTemplate(): Template {
+        val s = Repo.state.value
+        val now = Repo.clock()
+        val fmt = Formatter(carContext, s.config)
+        val wheels = s.config.wheels
+        if (wheel !in wheels) wheel = wheels.first()
+        val list = ItemList.Builder()
+        s.activeTires.forEach {
+            val code = s.code(it.wheel, now)
+            list.addItem(
+                Row.Builder().setTitle(fmt.wheel(it.wheel)).addText(summary(it, code, fmt, now))
+                    .setImage(icon(R.drawable.ic_tire, carColor(code.severity)), Row.IMAGE_TYPE_ICON).build()
+            )
+        }
+        list.setOnSelectedListener { wheel = wheels[it]; canvas?.draw() }.setSelectedIndex(wheels.indexOf(wheel))
+        return overScene(ListTemplate.Builder().setSingleList(list.build()).setHeader(header(text(R.string.car_wheels), Action.BACK)).build())
     }
 }
 

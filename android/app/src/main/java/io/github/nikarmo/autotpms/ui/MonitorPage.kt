@@ -174,32 +174,11 @@ private fun Reading(
 /** What the readings mean, in words: every fault, or the all-clear. */
 @Composable
 private fun Summary(s: AppState, now: Long) {
-    val fmt = LocalFormatter.current
-    val faults = s.faults(now)
-    val silent = s.activeTires.count { it.packet == null }
     Column(
         Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (faults.isEmpty()) {
-            val targets = s.config.wheels.filter { it != Wheel.SPARE }.map { fmt.pressureValue(s.config.targetKpa(it)) }.distinct()
-            val target = "${stringResource(R.string.target)} ${targets.joinToString(" / ")} ${fmt.pressureUnit}"
-            when (silent) {
-                0 -> SummaryLine(Severity.OK, stringResource(R.string.all_good), target)
-                s.activeTires.size -> SummaryLine(Severity.UNKNOWN, stringResource(R.string.no_data_yet), target)
-                else -> SummaryLine(Severity.UNKNOWN, stringResource(R.string.partial_data), target)
-            }
-        }
-        faults.forEach { (wheel, code) ->
-            val tire = s.tires.getValue(wheel)
-            val detail = when (code) {
-                Code.RAPID_LEAK -> tire.rateKpaPerMin.takeIf { it < 0 }?.let { stringResource(R.string.losing, fmt.pressure(-it)) }
-                Code.HIGH_TEMP -> tire.packet?.let { fmt.temperature(it.temperatureC) }
-                Code.LOW_BATTERY -> tire.packet?.batteryPercent?.let { "$it%" }
-                else -> null
-            } ?: tire.packet?.let { stringResource(R.string.off_target, fmt.delta(it.pressureKpa - s.config.targetKpa(wheel))) }
-            SummaryLine(code.severity, fmt.code(code), listOfNotNull(fmt.wheel(wheel), detail).joinToString(" · "))
-        }
+        LocalFormatter.current.summary(s, now).forEach { SummaryLine(it.severity, it.title, it.detail) }
     }
 }
 

@@ -115,6 +115,8 @@
     <string name="decrease">Decrease</string>
     <string name="increase">Increase</string>
     <string name="car_details">Tiles</string>
+    <string name="car_wheels">Wheels</string>
+    <string name="car_state">Tires</string>
     <string name="car_no_sensors">No sensors yet. Add them in the app on your phone.</string>
     <string name="car_permission">Allow Bluetooth access on your phone to read the sensors.</string>
     <string name="updates">App updates</string>
