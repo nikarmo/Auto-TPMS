@@ -14,6 +14,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import io.github.nikarmo.autotpms.core.Config
 import io.github.nikarmo.autotpms.core.Sample
 import io.github.nikarmo.autotpms.core.Severity
 import io.github.nikarmo.autotpms.core.VehicleType
@@ -28,8 +29,10 @@ data class ArtColors(
     val ink: Int, val muted: Int, val grid: Int, val ok: Int, val warning: Int, val critical: Int, val accent: Int,
     /** Vehicle: paint and its light end, windows, small parts, edges (drawn faintly) and the shadow underneath. */
     val body: Int, val sheen: Int, val glass: Int, val bodyEdge: Int, val line: Int, val shadow: Int,
-    /** Strength of the light spilling from a wheel in trouble and how far the bodywork above it gives way, 0-255. */
-    val glow: Int, val seeThrough: Int,
+    /** Strength of the light spilling from a wheel in trouble, 0-255. */
+    val glow: Int,
+    /** See [Config.bodyCover]. */
+    val bodyCover: Int = Config().bodyCover,
 ) {
     fun of(s: Severity) = when (s) {
         Severity.OK -> ok
@@ -43,13 +46,13 @@ data class ArtColors(
             ink = 0xFFF1F3F8.toInt(), muted = 0xFF98A0AF.toInt(), grid = 0xFF303540.toInt(),
             ok = 0xFF4CD08E.toInt(), warning = 0xFFFBB315.toInt(), critical = 0xFFFF6B68.toInt(), accent = 0xFF8AB4F8.toInt(),
             body = 0xFF20252F.toInt(), sheen = 0xFF6E7885.toInt(), glass = 0xFF35435C.toInt(), bodyEdge = 0xFF4A5264.toInt(),
-            line = 0xFFD5DEE8.toInt(), shadow = 0x00000000, glow = 112, seeThrough = 198,
+            line = 0xFFD5DEE8.toInt(), shadow = 0x00000000, glow = 112,
         )
         val Light = ArtColors(
             ink = 0xFF14171D.toInt(), muted = 0xFF626A78.toInt(), grid = 0xFFE1E4EB.toInt(),
             ok = 0xFF12834C.toInt(), warning = 0xFFB26A00.toInt(), critical = 0xFFD0302F.toInt(), accent = 0xFF1A66D0.toInt(),
             body = 0xFFF0F2F7.toInt(), sheen = 0xFFFFFFFF.toInt(), glass = 0xFFC5D3EA.toInt(), bodyEdge = 0xFFB4BBC9.toInt(),
-            line = 0xFF566070.toInt(), shadow = 0x4A8B98B0, glow = 64, seeThrough = 198,
+            line = 0xFF566070.toInt(), shadow = 0x4A8B98B0, glow = 64,
         )
     }
 }
@@ -165,6 +168,7 @@ object VehicleArt {
 
     /** The car with its bodywork turned to tinted glass around [wheels], which stay underneath in their arches. */
     private fun drawCarOver(canvas: Canvas, wheels: List<RectF>, c: ArtColors) {
+        val hole = withAlpha(0, 255 * (100 - c.bodyCover) / 100)
         canvas.saveLayer(null, null)
         drawCar(canvas, c)
         wheels.forEach { r ->
@@ -174,7 +178,7 @@ object VehicleArt {
             val radius = r.width() * 2f
             canvas.drawCircle(0f, 0f, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(
-                    0f, 0f, radius, intArrayOf(withAlpha(0, c.seeThrough), withAlpha(0, c.seeThrough), 0), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP,
+                    0f, 0f, radius, intArrayOf(hole, hole, 0), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP,
                 )
                 xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
             })

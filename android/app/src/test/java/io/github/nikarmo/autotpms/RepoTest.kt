@@ -22,7 +22,7 @@ class RepoTest {
     @Test fun `state survives a restart`() {
         val file = File(context.cacheDir, "roundtrip.json")
         val saved = Saved(
-            Config(vehicleName = "Żółty", includeSpare = true, frontTargetKpa = 245.0, pressureUnit = PressureUnit.PSI, accent = Accent.VIOLET, soundAlerts = false),
+            Config(vehicleName = "Żółty", includeSpare = true, frontTargetKpa = 245.0, pressureUnit = PressureUnit.PSI, accent = Accent.VIOLET, soundAlerts = false, bodyCover = 50),
             emptyTires() + (Wheel.RL to TireState(Wheel.RL, "A").ingest(packet("A", 221.0), 5000).copy(recent = emptyList())),
             listOf(AlertEntry(1, Wheel.RL, Code.LOW_PRESSURE, 190.0, 20.0)),
         )

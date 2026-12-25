@@ -103,6 +103,8 @@
     <string name="set_background_hint">Alarmuje też, gdy w aucie otwarta jest mapa</string>
     <string name="set_units">Jednostki</string>
     <string name="set_look">Wygląd</string>
+    <string name="set_cover">Krycie karoserii nad oponą</string>
+    <string name="set_cover_hint">Także w Android Auto</string>
     <string name="theme_system">Systemowy</string>
     <string name="theme_dark">Ciemny</string>
     <string name="theme_light">Jasny</string>

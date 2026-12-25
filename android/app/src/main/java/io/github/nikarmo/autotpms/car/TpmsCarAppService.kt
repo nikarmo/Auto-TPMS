@@ -162,7 +162,9 @@ class DashboardScreen(carContext: CarContext, canvas: CarCanvas? = null) : LiveS
     override val scene = object : Scene {
         override fun draw(canvas: Canvas, area: RectF, dp: Float) {
             val s = Repo.state.value
-            CarArt.monitor(canvas, area, s.config.vehicleType, name(s), if (mode(s) == Mode.DASHBOARD) labels(s) else emptyList(), dp)
+            CarArt.monitor(
+                canvas, area, s.config.vehicleType, name(s), if (mode(s) == Mode.DASHBOARD) labels(s) else emptyList(), dp, s.config.bodyCover,
+            )
         }
 
         override fun tap(area: RectF, x: Float, y: Float) {
@@ -274,7 +276,7 @@ class DashboardScreen(carContext: CarContext, canvas: CarCanvas? = null) : LiveS
         val now = Repo.clock()
         val fmt = Formatter(carContext, s.config)
         val pane = Pane.Builder()
-            .setImage(CarIcon.Builder(IconCompat.createWithBitmap(VehicleArt.dashboard(IMAGE_PX, s.config.vehicleType, name(s), labels(s), colors))).build())
+            .setImage(CarIcon.Builder(IconCompat.createWithBitmap(VehicleArt.dashboard(IMAGE_PX, s.config.vehicleType, name(s), labels(s), colors.copy(bodyCover = s.config.bodyCover)))).build())
         // A pane fits four rows; the spare is drawn on the car and has its own tile.
         s.activeTires.filter { it.wheel != Wheel.SPARE }.forEach {
             val code = s.code(it.wheel, now)

@@ -33,6 +33,8 @@ data class Config(
     val backgroundMonitoring: Boolean = true,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val accent: Accent = Accent.SKY,
+    /** How much of a lit tire the bodywork above it hides, in percent. */
+    val bodyCover: Int = 35,
 ) {
     val wheels: List<Wheel>
         get() = when {
