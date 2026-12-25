@@ -16,6 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import io.github.nikarmo.autotpms.car.TpmsCarAppService
 import io.github.nikarmo.autotpms.core.AlertEntry
 import io.github.nikarmo.autotpms.core.Severity
+import io.github.nikarmo.autotpms.core.Vehicle
 import io.github.nikarmo.autotpms.data.Repo
 
 class Notifier(private val context: Context) {
@@ -34,15 +35,16 @@ class Notifier(private val context: Context) {
 
     /** Shows on the phone and as a heads-up banner on the car screen, whatever app is open there. */
     @SuppressLint("MissingPermission") // posting is a no-op without the permission
-    fun alert(entry: AlertEntry, demo: Boolean) {
-        val config = Repo.state.value.config
+    fun alert(entry: AlertEntry, vehicle: Vehicle, demo: Boolean) {
+        val config = vehicle.config
         val fmt = Formatter(context, config)
         val prefix = if (demo) context.getString(R.string.demo_prefix) + " " else ""
-        val title = "$prefix${fmt.wheel(entry.wheel)}: ${fmt.code(entry.code)}"
+        val name = if (Repo.state.value.others.isNotEmpty()) "${fmt.vehicle(config)} · " else ""
+        val title = "$prefix$name${fmt.wheel(entry.wheel)}: ${fmt.code(entry.code)}"
         val text = "${fmt.pressure(entry.kpa)} · ${fmt.temperature(entry.tempC)}"
         val carIntent = CarPendingIntent.getCarApp(
-            context, 1,
-            Intent(Intent.ACTION_VIEW).setComponent(ComponentName(context, TpmsCarAppService::class.java)),
+            context, vehicle.id,
+            Intent(Intent.ACTION_VIEW).setComponent(ComponentName(context, TpmsCarAppService::class.java)).putExtra(VEHICLE, vehicle.id),
             PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val builder = NotificationCompat.Builder(context, ALERTS)
@@ -54,7 +56,7 @@ class Notifier(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setSilent(!config.soundAlerts)
-            .setContentIntent(openApp(context))
+            .setContentIntent(openApp(context, vehicle.id))
             .extend(
                 CarAppExtender.Builder()
                     .setContentTitle(title)
@@ -63,7 +65,7 @@ class Notifier(private val context: Context) {
                     .setContentIntent(carIntent)
                     .build()
             )
-        manager.notify(100 + entry.wheel.ordinal, builder)
+        manager.notify(100 * vehicle.id + entry.wheel.ordinal, builder)
     }
 
     companion object {
@@ -71,8 +73,19 @@ class Notifier(private val context: Context) {
         private const val MONITOR = "monitor"
         const val MONITOR_ID = 1
 
-        private fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        /** Id of the vehicle to show. */
+        private const val VEHICLE = "vehicle"
+
+        /** Shows the vehicle that the tapped alert was about. */
+        fun follow(intent: Intent?) {
+            val id = intent?.getIntExtra(VEHICLE, 0) ?: return
+            if (id != 0) Repo.selectVehicle(id)
+        }
+
+        private fun openApp(context: Context, vehicle: Int = 0): PendingIntent = PendingIntent.getActivity(
+            context, vehicle,
+            Intent(context, MainActivity::class.java).putExtra(VEHICLE, vehicle).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
         fun monitorNotification(context: Context): Notification = NotificationCompat.Builder(context, MONITOR)

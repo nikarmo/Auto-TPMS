@@ -28,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 class BodyCoverTest {
     @get:Rule val compose = createComposeRule()
 
-    @After fun reset() = Repo.updateConfig { io.github.nikarmo.autotpms.core.Config() }
+    @After fun reset() = Repo.reset()
 
     @Test fun `the slider changes the setting in steps of five`() {
         compose.setContent { Root(Repo.state.value, Repo.clock(), Tab.SETTINGS) }

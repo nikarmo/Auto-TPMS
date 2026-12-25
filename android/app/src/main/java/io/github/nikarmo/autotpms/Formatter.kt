@@ -40,6 +40,19 @@ class Formatter(private val context: Context, private val config: Config) {
         TemperatureUnit.F -> "${(c * 9 / 5 + 32).roundToInt()}°F"
     }
 
+    fun vehicle(v: Config): String = v.vehicleName.ifBlank { context.getString(R.string.my_car) }
+
+    /** A vehicle in a list: its worst fault, or when it was last heard. */
+    fun status(v: Vehicle, now: Long): Line {
+        val worst = v.activeTires.maxOf { evaluate(it, v.config, now).takeIf { c -> c.severity >= Severity.WARNING } ?: Code.OK }
+        return when {
+            !v.hasSensors -> Line(Severity.UNKNOWN, context.getString(R.string.vehicle_no_sensors), "")
+            v.lastSeen == 0L -> Line(Severity.UNKNOWN, code(Code.WAITING), "")
+            worst != Code.OK -> Line(worst.severity, code(worst), "")
+            else -> Line(Severity.OK, "${context.getString(R.string.last_reading)}: ${ago(v.lastSeen, now)}", "")
+        }
+    }
+
     fun wheel(w: Wheel): String {
         val moto = config.vehicleType == VehicleType.MOTORCYCLE
         return context.getString(

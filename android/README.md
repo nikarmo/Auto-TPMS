@@ -28,6 +28,13 @@ An app installed with `adb install -i com.android.vending` may disappear from An
 there, install new versions with [AAEnabler](https://github.com/malebuffy/aaenabler) on the phone, or from a computer with
 `adb install -r -i com.android.vending AutoTPMS.apk`.
 
+## Several vehicles
+
+Every vehicle has its own name, type, sensors, recommended pressures, readings and alerts; units, alert thresholds and the look
+are shared. Add one in the settings, and switch by tapping the vehicle's name on the phone or **Vehicle** in the car. Sensors of
+all vehicles are monitored all the time, whichever is on screen. When only another vehicle's sensors come in for 5 minutes, the
+app suggests switching to it, but never does so by itself.
+
 ## Android Auto
 
 - The car screen is drawn by the app (`draw/CarArt.kt`, `car/CarCanvas.kt`) on the surface that Android Auto lends to apps with

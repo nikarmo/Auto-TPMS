@@ -28,12 +28,7 @@ class VehiclePositionTest {
 
     @Before fun clock() = TestClock.install()
 
-    @After fun reset() {
-        Repo.setDemo(null)
-        Repo.setScan(ScanStatus.IDLE)
-        Repo.updateConfig { io.github.nikarmo.autotpms.core.Config() }
-        Wheel.entries.forEach(Repo::unassign)
-    }
+    @After fun reset() = Repo.reset()
 
     private fun top(tab: Tab): Float {
         shown.value = Repo.state.value to tab
@@ -54,6 +49,8 @@ class VehiclePositionTest {
         same("long name")
         Repo.setDemo(DemoScenario.PUNCTURE)
         same("demo")
+        twoVehicles()
+        same("two vehicles")
     }
 
     @Test fun `the vehicle stays at the same height`() = check()

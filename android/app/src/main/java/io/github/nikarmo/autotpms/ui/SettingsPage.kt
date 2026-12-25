@@ -7,7 +7,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,7 +47,9 @@ fun SettingsPage(s: AppState) {
         (((kpa / step).roundToInt() + by) * step).coerceIn(range)
 
     Page(stringResource(R.string.tab_settings)) {
-        Section(stringResource(R.string.set_vehicle)) {
+        val several = s.others.isNotEmpty()
+        Section(stringResource(if (several) R.string.vehicles else R.string.set_vehicle)) {
+            if (several) Choice(s.vehicles.map { it.id to fmt.vehicle(it.config) }, s.vehicleId, Repo::selectVehicle)
             TextField(
                 c.vehicleName, { name -> set { it.copy(vehicleName = name.take(30)) } }, Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.set_name)) }, singleLine = true, shape = RoundedCornerShape(20.dp),
@@ -60,8 +62,10 @@ fun SettingsPage(s: AppState) {
                 listOf(VehicleType.CAR to stringResource(R.string.set_car), VehicleType.MOTORCYCLE to stringResource(R.string.set_moto)), c.vehicleType,
             ) { v -> set { it.copy(vehicleType = v) } }
             if (c.vehicleType == VehicleType.CAR) Toggle(R.string.set_spare, null, c.includeSpare) { v -> set { it.copy(includeSpare = v) } }
+            VehicleButtons(s)
         }
-        Section(stringResource(R.string.set_pressures), stringResource(R.string.set_pressures_hint)) {
+        val pressures = stringResource(R.string.set_pressures)
+        Section(if (several) "$pressures · ${fmt.vehicle(c)}" else pressures, stringResource(R.string.set_pressures_hint)) {
             val range = 100.0..900.0
             Stepper(stringResource(R.string.set_front), fmt.pressure(c.frontTargetKpa)) { d -> set { it.copy(frontTargetKpa = bump(it.frontTargetKpa, d, range)) } }
             Stepper(stringResource(R.string.set_rear), fmt.pressure(c.rearTargetKpa)) { d -> set { it.copy(rearTargetKpa = bump(it.rearTargetKpa, d, range)) } }
@@ -69,7 +73,7 @@ fun SettingsPage(s: AppState) {
                 Stepper(stringResource(R.string.wheel_spare), fmt.pressure(c.spareTargetKpa)) { d -> set { it.copy(spareTargetKpa = bump(it.spareTargetKpa, d, range)) } }
             }
         }
-        Section(stringResource(R.string.set_alerts)) {
+        Section(stringResource(R.string.set_alerts), if (several) stringResource(R.string.set_alerts_shared) else null) {
             Stepper(stringResource(R.string.set_low), fmt.pressure(c.lowOffsetKpa)) { d ->
                 set { it.copy(lowOffsetKpa = bump(it.lowOffsetKpa, d, 10.0..it.criticalOffsetKpa - step)) }
             }
@@ -115,6 +119,33 @@ fun SettingsPage(s: AppState) {
     }
 }
 
+/** Add one, or remove the one on screen. */
+@Composable
+private fun VehicleButtons(s: AppState) {
+    val context = LocalContext.current
+    var removing by remember { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (s.vehicles.size < Repo.MAX_VEHICLES) {
+            val name = stringResource(R.string.vehicle_n, s.vehicles.maxOf { it.id } + 1)
+            SoftButton(stringResource(R.string.vehicle_add), Modifier.weight(1f)) { Repo.addVehicle(name) }
+        }
+        if (s.others.isNotEmpty()) SoftButton(stringResource(R.string.vehicle_remove), Modifier.weight(1f)) { removing = true }
+    }
+    if (removing) AlertDialog(
+        onDismissRequest = { removing = false },
+        title = { Text(stringResource(R.string.vehicle_remove_title, LocalFormatter.current.vehicle(s.config))) },
+        text = { Text(stringResource(R.string.vehicle_remove_text)) },
+        confirmButton = {
+            TextButton({
+                removing = false
+                Repo.removeVehicle()
+                MonitorService.sync(context)
+            }) { Text(stringResource(R.string.unassign)) }
+        },
+        dismissButton = { TextButton({ removing = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
 @Composable
 private fun Toggle(title: Int, hint: Int?, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
@@ -135,36 +166,36 @@ private fun Toggle(title: Int, hint: Int?, on: Boolean, onChange: (Boolean) -> U
     }
 }
 
-/** How much of a lit tire the bodywork hides, next to a car that shows it. */
+/** How much of a lit tire the bodywork hides, next to a car that shows it. The slider runs level with the middle of the car. */
 @Composable
 private fun BodyCover(percent: Int, onChange: (Int) -> Unit) {
     val label = stringResource(R.string.set_cover)
     val art = LocalArt.current
     val primary = MaterialTheme.colorScheme.primary
-    val track = 48.dp
-    val car = 132.dp
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
-        // The space below puts the slider level with the middle of the car.
-        Column(Modifier.weight(1f).padding(end = 20.dp, bottom = (car - track) / 2)) {
-            Text(label, fontSize = 16.sp, lineHeight = 20.sp)
-            Text(stringResource(R.string.set_cover_hint), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.height(track), verticalAlignment = Alignment.CenterVertically) {
-                Slider(
-                    percent.toFloat(), { onChange((it / 5).roundToInt() * 5) }, Modifier.weight(1f).semantics { contentDescription = label },
-                    valueRange = 0f..100f, steps = 19,
-                    colors = SliderDefaults.colors(
-                        thumbColor = primary, activeTrackColor = primary, inactiveTrackColor = softFill,
-                        activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
-                    ),
-                )
-                Text("$percent%", Modifier.widthIn(min = 56.dp), fontSize = 18.sp, letterSpacing = (-0.3).sp, textAlign = TextAlign.End, fontWeight = FontWeight.Medium, maxLines = 1)
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
+        // One line above the slider and one below, as tall as each other.
+        Column(Modifier.weight(1f)) {
+            Row(Modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f).padding(end = 8.dp), fontSize = 16.sp, lineHeight = 20.sp)
+                Text("$percent%", fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            }
+            Slider(
+                percent.toFloat(), { onChange((it / 5).roundToInt() * 5) }, Modifier.height(48.dp).semantics { contentDescription = label },
+                valueRange = 0f..100f, steps = 19,
+                colors = SliderDefaults.colors(
+                    thumbColor = primary, activeTrackColor = primary, inactiveTrackColor = softFill,
+                    activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+                ),
+            )
+            Box(Modifier.heightIn(min = 24.dp), Alignment.CenterStart) {
+                Text(stringResource(R.string.set_cover_hint), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Canvas(Modifier.size(80.dp, car)) {
+        Canvas(Modifier.size(56.dp, 100.dp)) {
             val lit = mapOf(Wheel.FR to Severity.CRITICAL)
             val bounds = RectF(0f, 0f, size.width, size.height)
             drawIntoCanvas {
-                VehicleArt.glow(it.nativeCanvas, bounds, VehicleType.CAR, lit, art, 90.dp.toPx())
+                VehicleArt.glow(it.nativeCanvas, bounds, VehicleType.CAR, lit, art, 72.dp.toPx())
                 VehicleArt.draw(it.nativeCanvas, bounds, VehicleType.CAR, lit, art)
             }
         }

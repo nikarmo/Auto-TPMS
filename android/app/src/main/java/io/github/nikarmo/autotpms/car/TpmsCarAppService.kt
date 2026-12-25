@@ -24,6 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nikarmo.autotpms.Formatter
 import io.github.nikarmo.autotpms.MonitorService
+import io.github.nikarmo.autotpms.Notifier
 import io.github.nikarmo.autotpms.R
 import io.github.nikarmo.autotpms.ble.TpmsScanner
 import io.github.nikarmo.autotpms.core.*
@@ -63,10 +64,12 @@ class TpmsSession : Session() {
     override fun onCreateScreen(intent: Intent): Screen {
         val canvas = CarCanvas(carContext)
         canvas.open()
+        Notifier.follow(intent)
         return DashboardScreen(carContext, canvas)
     }
 
     override fun onNewIntent(intent: Intent) {
+        Notifier.follow(intent)
         carContext.getCarService(ScreenManager::class.java).popToRoot()
     }
 
@@ -200,7 +203,7 @@ class DashboardScreen(carContext: CarContext, canvas: CarCanvas? = null) : LiveS
 
     override fun visible(s: AppState, now: Long): Any {
         val fmt = Formatter(carContext, s.config)
-        return listOf(mode(s), s.scan, s.demo) + s.activeTires.map { summary(it, s.code(it.wheel, now), fmt, now).toString() }
+        return listOf(mode(s), s.scan, s.demo, s.vehicleId, s.config.vehicleName, s.others.size, s.heardInstead(now)?.id) + s.activeTires.map { summary(it, s.code(it.wheel, now), fmt, now).toString() }
     }
 
     override fun onGetTemplate(): Template {
@@ -225,6 +228,7 @@ class DashboardScreen(carContext: CarContext, canvas: CarCanvas? = null) : LiveS
 
     private fun message(body: Int, icon: Int, action: Action): Template {
         val message = MessageTemplate.Builder(text(body)).setIcon(icon(icon)).addAction(action)
+        if (Repo.state.value.others.isNotEmpty()) message.addAction(chooseVehicle())
         return if (drawsItself) overScene(message.setHeader(header(text(R.string.app_name), Action.APP_ICON)).build())
         else message.setTitle(text(R.string.app_name)).setHeaderAction(Action.APP_ICON).build()
     }
@@ -232,7 +236,10 @@ class DashboardScreen(carContext: CarContext, canvas: CarCanvas? = null) : LiveS
     /** The vehicle's name stands above its picture, so the header does not repeat it. */
     private fun title(s: AppState) = text(if (s.demo != null) R.string.demo_active else R.string.app_name)
 
-    private fun name(s: AppState) = s.config.vehicleName.ifBlank { text(R.string.my_car) }
+    private fun name(s: AppState) = Formatter(carContext, s.config).vehicle(s.config)
+
+    private fun chooseVehicle() = Action.Builder().setTitle(text(R.string.set_vehicle)).setIcon(icon(R.drawable.ic_vehicle))
+        .setOnClickListener { screenManager.push(VehiclesScreen(carContext, canvas, scene)) }.build()
 
     private fun exitDemo() = Action.Builder().setTitle(text(R.string.demo_exit)).setOnClickListener { Repo.setDemo(null); invalidate() }.build()
 
@@ -240,11 +247,13 @@ class DashboardScreen(carContext: CarContext, canvas: CarCanvas? = null) : LiveS
     private fun card(s: AppState): Template {
         val fmt = Formatter(carContext, s.config)
         val lines = fmt.summary(s, Repo.clock())
+        val heard = s.heardInstead()
         val worst = lines.first()
         val state = Row.Builder().setTitle(text(R.string.car_state))
             .setImage(icon(if (worst.severity == Severity.OK) R.drawable.ic_check else R.drawable.ic_warning, carColor(worst.severity)), Row.IMAGE_TYPE_ICON)
         state.addText(colored(worst.title, worst.severity))
-        if (lines.size > 1) state.addText(colored("${lines[1].title} · ${lines[1].detail}", lines[1].severity))
+        if (heard != null) state.addText(text(R.string.heard_other, fmt.vehicle(heard.config)))
+        else if (lines.size > 1) state.addText(colored("${lines[1].title} · ${lines[1].detail}", lines[1].severity))
         else if (worst.severity >= Severity.WARNING) state.addText(worst.detail)
         val pane = Pane.Builder().addRow(state.build())
             .addRow(Row.Builder().setTitle(text(R.string.target)).addText(fmt.targets()).setImage(icon(R.drawable.ic_gauge), Row.IMAGE_TYPE_ICON).build())
@@ -252,7 +261,7 @@ class DashboardScreen(carContext: CarContext, canvas: CarCanvas? = null) : LiveS
                 Action.Builder().setTitle(text(R.string.car_wheels)).setIcon(icon(R.drawable.ic_tire))
                     .setOnClickListener { openWheels(s.faults().firstOrNull()?.first ?: Wheel.FL) }.build()
             )
-        if (s.demo != null) pane.addAction(exitDemo())
+        if (s.demo != null) pane.addAction(exitDemo()) else if (s.others.isNotEmpty()) pane.addAction(chooseVehicle())
         return PaneTemplate.Builder(pane.build()).setHeader(header(title(s), Action.APP_ICON)).build()
     }
 
@@ -289,7 +298,7 @@ class DashboardScreen(carContext: CarContext, canvas: CarCanvas? = null) : LiveS
             Action.Builder().setTitle(text(R.string.car_details)).setIcon(icon(R.drawable.ic_grid))
                 .setOnClickListener { screenManager.push(TilesScreen(carContext)) }.build()
         )
-        if (s.demo != null) pane.addAction(exitDemo())
+        if (s.demo != null) pane.addAction(exitDemo()) else if (s.others.isNotEmpty()) pane.addAction(chooseVehicle())
         return PaneTemplate.Builder(pane.build()).setTitle(title(s)).setHeaderAction(Action.APP_ICON).build()
     }
 
@@ -297,6 +306,33 @@ class DashboardScreen(carContext: CarContext, canvas: CarCanvas? = null) : LiveS
         /** Under 1 MB as ARGB, which is what a binder transaction can carry. */
         const val IMAGE_PX = 480
         private const val SURFACE_WAIT_MS = 5000L
+    }
+}
+
+/** Every vehicle with its state. A tap shows it; the drawing behind the list stays as it was. */
+class VehiclesScreen(carContext: CarContext, canvas: CarCanvas?, override val scene: Scene?) : LiveScreen(carContext, canvas) {
+    override fun visible(s: AppState, now: Long): Any {
+        val fmt = Formatter(carContext, s.config)
+        return s.vehicles.map { fmt.vehicle(it.config) to fmt.status(it, now).title }
+    }
+
+    override fun onGetTemplate(): Template {
+        val s = Repo.state.value
+        val fmt = Formatter(carContext, s.config)
+        val list = ItemList.Builder()
+        s.vehicles.forEach { v ->
+            val state = fmt.status(v, Repo.clock())
+            list.addItem(
+                Row.Builder().setTitle(fmt.vehicle(v.config)).addText(colored(state.title, state.severity))
+                    .setImage(if (v.id == s.vehicleId) icon(R.drawable.ic_check, CarColor.GREEN) else icon(R.drawable.ic_vehicle), Row.IMAGE_TYPE_ICON)
+                    .setOnClickListener {
+                        Repo.selectVehicle(v.id)
+                        screenManager.pop()
+                    }.build()
+            )
+        }
+        val template = ListTemplate.Builder().setSingleList(list.build()).setHeader(header(text(R.string.vehicles), Action.BACK)).build()
+        return if (drawsItself) overScene(template) else template
     }
 }
 

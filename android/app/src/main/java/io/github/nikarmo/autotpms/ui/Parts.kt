@@ -47,7 +47,9 @@ import kotlin.math.min
 
 /** Scrolling page with a tall One UI style heading that leaves content within thumb reach. */
 @Composable
-fun Page(title: String, content: @Composable ColumnScope.() -> Unit) {
+fun Page(
+    title: String, onTitle: Modifier? = null, beside: (@Composable RowScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
         Modifier.fillMaxSize().nightPage().verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
@@ -56,11 +58,18 @@ fun Page(title: String, content: @Composable ColumnScope.() -> Unit) {
         Column(Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Always as tall, whatever the title, so that the vehicle does not move between the pages.
             val height = with(LocalDensity.current) { 32.sp.toDp() } * 1.25f
-            Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 8.dp).height(height), Alignment.CenterStart) {
-                Text(
-                    title, style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    autoSize = TextAutoSize.StepBased(18.sp, 32.sp, 1.sp),
-                )
+            Row(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 8.dp).height(height),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+            ) {
+                Row(Modifier.weight(1f).wrapContentWidth(Alignment.Start).then(onTitle ?: Modifier), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.headlineLarge, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(18.sp, 32.sp, 1.sp),
+                    )
+                    if (onTitle != null) Icon(painterResource(R.drawable.ic_expand), null, Modifier.padding(start = 4.dp, end = 6.dp).size(28.dp))
+                }
+                if (beside != null) Row(Modifier.widthIn(max = 180.dp).wrapContentHeight(unbounded = true)) { beside() }
             }
             content()
             // Clear of the tab bar.
@@ -77,7 +86,7 @@ private val GAP = 10.dp
 fun Section(
     title: String, hint: String? = null, action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(GAP)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = GAP), verticalArrangement = Arrangement.spacedBy(GAP)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)

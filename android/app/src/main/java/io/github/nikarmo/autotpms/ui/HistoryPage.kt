@@ -46,7 +46,7 @@ fun HistoryPage(s: AppState) {
         }
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
-    Page(stringResource(R.string.tab_history)) {
+    VehiclePage(s, stringResource(R.string.tab_history)) {
         if (s.demo != null) Notice(stringResource(R.string.demo_active), stringResource(R.string.demo_exit)) { Repo.setDemo(null) }
         Section(
             stringResource(R.string.trend),

@@ -54,24 +54,28 @@ fun SensorsPage(s: AppState, now: Long) {
     val context = LocalContext.current
     var assigning by remember { mutableStateOf<Packet?>(null) }
     var rotating by remember { mutableStateOf<Rotation?>(null) }
-    Page(stringResource(R.string.tab_sensors)) {
+    VehiclePage(s, stringResource(R.string.tab_sensors)) {
         AroundVehicle(s, now) { w, side, named -> SensorSlot(s, w, side, named) { Repo.unassign(w); MonitorService.sync(context) } }
         if (s.demo != null) Notice(stringResource(R.string.demo_active), stringResource(R.string.demo_exit)) { Repo.setDemo(null) }
         ScanNotice(s)
 
         val nearby = s.discovered.values.filter { p -> s.realTires.values.none { it.sensorId == p.sensorId } }
         Section(stringResource(R.string.sensors_nearby), stringResource(R.string.sensors_hint)) {
-            Rows(nearby.sortedByDescending { it.rssi }) { p ->
+            // Free ones first: taking a sensor off another vehicle is the exception.
+            fun owner(p: Packet) = s.others.find { it.tireWith(p.sensorId) != null }
+            Rows(nearby.sortedWith(compareBy<Packet> { owner(it) != null }.thenByDescending { it.rssi })) { p ->
+                val owner = owner(p)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             "${fmt.pressure(p.pressureKpa)} · ${fmt.temperature(p.temperatureC)}",
                             fontSize = 20.sp, letterSpacing = (-0.3).sp, fontWeight = FontWeight.Medium,
                         )
-                        p.suggestedWheel?.let { Text(stringResource(R.string.factory_label, fmt.wheel(it)), fontSize = 13.sp) }
+                        if (owner != null) Text(stringResource(R.string.assigned_to, fmt.vehicle(owner.config)), fontSize = 13.sp)
+                        else p.suggestedWheel?.let { Text(stringResource(R.string.factory_label, fmt.wheel(it)), fontSize = 13.sp) }
                         Text("${p.sensorId} · ${p.rssi} dBm", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    SoftButton(stringResource(R.string.assign), accent = true) { assigning = p }
+                    SoftButton(stringResource(R.string.assign), accent = owner == null) { assigning = p }
                 }
             }
             if (s.scan == ScanStatus.SCANNING) Text(stringResource(R.string.scanning), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
