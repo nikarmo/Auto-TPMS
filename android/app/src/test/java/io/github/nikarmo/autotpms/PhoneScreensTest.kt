@@ -78,6 +78,16 @@ class PhoneScreensTest {
         root("large-font", Tab.MONITOR)
     }
 
+    @Test fun longName() = longName("long-name")
+
+    @Test @Config(fontScale = 1.5f) fun longNameLargeFont() = longName("long-name-large-font")
+
+    private fun longName(name: String) {
+        demo(DemoScenario.NORMAL)
+        Repo.updateConfig { it.copy(vehicleName = "Volkswagen Passat Variant 2.0T") }
+        root(name, Tab.MONITOR)
+    }
+
     @Test fun history() {
         demo(DemoScenario.PUNCTURE)
         root("history", Tab.HISTORY)

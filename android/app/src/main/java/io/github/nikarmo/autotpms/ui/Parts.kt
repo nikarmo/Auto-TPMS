@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -28,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nikarmo.autotpms.R
@@ -40,16 +43,20 @@ import kotlin.math.abs
 
 /** Scrolling page with a tall One UI style heading that leaves content within thumb reach. */
 @Composable
-fun Page(title: String, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Page(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().nightPage().verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 44.dp, bottom = 10.dp)) {
-                Text(title, style = MaterialTheme.typography.headlineLarge)
-                if (subtitle != null) Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+            // Always as tall, whatever the title, so that the vehicle does not move between the pages.
+            val height = with(LocalDensity.current) { 32.sp.toDp() } * 1.25f
+            Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 8.dp).height(height), Alignment.CenterStart) {
+                Text(
+                    title, style = MaterialTheme.typography.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(18.sp, 32.sp, 1.sp),
+                )
             }
             content()
             Spacer(Modifier.height(116.dp).navigationBarsPadding())

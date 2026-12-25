@@ -54,12 +54,10 @@ fun SensorsPage(s: AppState, now: Long) {
     val context = LocalContext.current
     var assigning by remember { mutableStateOf<Packet?>(null) }
     var rotating by remember { mutableStateOf<Rotation?>(null) }
-    val scanning = s.scan == ScanStatus.SCANNING
-    Page(stringResource(R.string.tab_sensors), if (scanning) stringResource(R.string.scanning) else null) {
+    Page(stringResource(R.string.tab_sensors)) {
+        AroundVehicle(s, now) { w, side, named -> SensorSlot(s, w, side, named) { Repo.unassign(w); MonitorService.sync(context) } }
         if (s.demo != null) Notice(stringResource(R.string.demo_active), stringResource(R.string.demo_exit)) { Repo.setDemo(null) }
         ScanNotice(s)
-
-        AroundVehicle(s, now) { w, side, named -> SensorSlot(s, w, side, named) { Repo.unassign(w); MonitorService.sync(context) } }
 
         val nearby = s.discovered.values.filter { p -> s.realTires.values.none { it.sensorId == p.sensorId } }
         Section(stringResource(R.string.sensors_nearby), stringResource(R.string.sensors_hint)) {
@@ -76,6 +74,7 @@ fun SensorsPage(s: AppState, now: Long) {
                     SoftButton(stringResource(R.string.assign), accent = true) { assigning = p }
                 }
             }
+            if (s.scan == ScanStatus.SCANNING) Text(stringResource(R.string.scanning), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         if (s.config.vehicleType == VehicleType.CAR && s.hasSensors) {
