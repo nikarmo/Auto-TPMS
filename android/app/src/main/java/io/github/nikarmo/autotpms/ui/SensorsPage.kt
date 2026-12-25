@@ -13,9 +13,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nikarmo.autotpms.MainActivity
@@ -56,48 +59,28 @@ fun SensorsPage(s: AppState, now: Long) {
         if (s.demo != null) Notice(stringResource(R.string.demo_active), stringResource(R.string.demo_exit)) { Repo.setDemo(null) }
         ScanNotice(s)
 
+        AroundVehicle(s, now, 340.dp) { w, side, named -> SensorSlot(s, w, side, named) { Repo.unassign(w); MonitorService.sync(context) } }
+
         val nearby = s.discovered.values.filter { p -> s.realTires.values.none { it.sensorId == p.sensorId } }
         Section(stringResource(R.string.sensors_nearby), stringResource(R.string.sensors_hint)) {
-            nearby.sortedByDescending { it.rssi }.forEach { p ->
+            Rows(nearby.sortedByDescending { it.rssi }) { p ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("${fmt.pressure(p.pressureKpa)} · ${fmt.temperature(p.temperatureC)}", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${fmt.pressure(p.pressureKpa)} · ${fmt.temperature(p.temperatureC)}",
+                            fontSize = 20.sp, letterSpacing = (-0.3).sp, fontWeight = FontWeight.Medium,
+                        )
                         p.suggestedWheel?.let { Text(stringResource(R.string.factory_label, fmt.wheel(it)), fontSize = 13.sp) }
                         Text("${p.sensorId} · ${p.rssi} dBm", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Button({ assigning = p }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.assign)) }
-                }
-            }
-        }
-
-        Section(stringResource(R.string.sensors_wheels)) {
-            s.config.wheels.forEach { w ->
-                val tire = s.realTires.getValue(w)
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painterResource(R.drawable.ic_tire), null, Modifier.size(24.dp),
-                        tint = if (tire.sensorId != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                        Text(fmt.wheel(w), fontWeight = FontWeight.SemiBold)
-                        val p = tire.packet
-                        Text(
-                            when {
-                                tire.sensorId == null -> fmt.code(Code.NO_SENSOR)
-                                p == null -> "${tire.sensorId}\n${fmt.code(Code.WAITING)}"
-                                else -> "${tire.sensorId}\n${fmt.pressure(p.pressureKpa)} · ${fmt.ago(tire.lastSeen, now)}"
-                            },
-                            fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (tire.sensorId != null) TextButton({ Repo.unassign(w); MonitorService.sync(context) }) { Text(stringResource(R.string.unassign)) }
+                    SoftButton(stringResource(R.string.assign), accent = true) { assigning = p }
                 }
             }
         }
 
         if (s.config.vehicleType == VehicleType.CAR && s.hasSensors) {
             Section(stringResource(R.string.rotation), stringResource(R.string.rotation_hint)) {
-                Rotation.entries.forEach { r -> SoftButton(stringResource(rotationName(r)), Modifier.fillMaxWidth()) { rotating = r } }
+                Choice(Rotation.entries.map { it to stringResource(rotationName(it)) }, null) { rotating = it }
             }
         }
     }
@@ -138,6 +121,36 @@ fun SensorsPage(s: AppState, now: Long) {
             confirmButton = { TextButton({ Repo.move(r.moves); rotating = null }) { Text(stringResource(R.string.move)) } },
             dismissButton = { TextButton({ rotating = null }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/** The sensor of one wheel, shown where the wheel is. */
+@Composable
+private fun SensorSlot(s: AppState, wheel: Wheel, side: Alignment.Horizontal, named: Boolean, onRemove: () -> Unit) {
+    val fmt = LocalFormatter.current
+    val tire = s.realTires.getValue(wheel)
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val name = fmt.wheel(wheel)
+    val id = tire.sensorId
+    val state = tire.packet?.let { fmt.pressure(it.pressureKpa) } ?: fmt.code(if (id == null) Code.NO_SENSOR else Code.WAITING)
+    Column(Modifier.widthIn(max = if (named) Dp.Unspecified else 104.dp).padding(horizontal = 8.dp), horizontalAlignment = side) {
+        if (named) Text(name, fontSize = 14.sp, color = quiet)
+        Text(
+            state, Modifier.semantics { contentDescription = "$name: $state" },
+            fontSize = if (tire.packet != null) 19.sp else 13.sp, lineHeight = if (tire.packet != null) 24.sp else 17.sp,
+            fontWeight = FontWeight.Medium, color = if (id != null) MaterialTheme.colorScheme.onSurface else quiet,
+            textAlign = when (side) { Alignment.Start -> TextAlign.Start; Alignment.End -> TextAlign.End; else -> TextAlign.Center },
+        )
+        if (id != null) {
+            Text(id.takeLast(8), fontSize = 13.sp, lineHeight = 17.sp, color = quiet, maxLines = 1)
+            val remove = stringResource(R.string.unassign)
+            Text(
+                remove,
+                Modifier.clip(CircleShape).clickable(onClick = onRemove).semantics { contentDescription = "$remove: $name" }
+                    .heightIn(min = 40.dp).wrapContentHeight(),
+                fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 

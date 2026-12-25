@@ -45,6 +45,8 @@
     <string name="welcome_text">Przypisz czujnik Bluetooth do każdego koła albo obejrzyj aplikację na danych symulowanych.</string>
     <string name="add_sensors">Dodaj czujniki</string>
     <string name="try_demo">Włącz demo</string>
+    <string name="losing">spada %s na minutę</string>
+    <string name="off_target">%s od zalecanego</string>
     <string name="target">Zalecane</string>
     <string name="pressure">Ciśnienie</string>
     <string name="temperature">Temperatura</string>

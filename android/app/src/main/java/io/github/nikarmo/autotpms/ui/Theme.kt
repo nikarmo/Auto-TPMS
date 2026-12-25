@@ -2,7 +2,6 @@ package io.github.nikarmo.autotpms.ui
 
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -15,14 +14,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RadialGradientShader
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -34,7 +31,6 @@ import io.github.nikarmo.autotpms.core.Accent
 import io.github.nikarmo.autotpms.core.Config
 import io.github.nikarmo.autotpms.core.ThemeMode
 import io.github.nikarmo.autotpms.draw.ArtColors
-import kotlin.math.max
 
 val LocalArt = staticCompositionLocalOf { ArtColors.Dark }
 val LocalFormatter = staticCompositionLocalOf<Formatter> { error("No formatter") }
@@ -46,22 +42,22 @@ fun accentColor(accent: Accent, dark: Boolean): Color = when (accent) {
     Accent.VIOLET -> if (dark) Color(0xFFC5B4FF) else Color(0xFF6A4CCB)
 }
 
-/** Card fill in dark mode, after the One UI media widget: navy light from the top centre sinking into black. */
-private object NightCard : ShaderBrush() {
+/** Page in dark mode, after the One UI media widget: navy light from the top centre sinking into black. */
+private object NightPage : ShaderBrush() {
     override fun createShader(size: Size): Shader = RadialGradientShader(
         center = Offset(size.width / 2, 0f),
-        radius = max(size.width * 0.62f, size.height).coerceAtLeast(1f),
-        colors = listOf(Color(0xFF101A2C), Color(0xFF0A111D), Color(0xFF05070C)),
+        radius = (size.height * 0.62f).coerceAtLeast(1f),
+        colors = listOf(Color(0xFF101A2C), Color(0xFF0A111D), Color.Black),
         colorStops = listOf(0f, 0.5f, 1f),
     )
 }
 
 @Composable
-fun Modifier.card(shape: Shape): Modifier =
-    if (MaterialTheme.colorScheme.background == Color.Black) {
-        // The hairline keeps the dark end of the gradient apart from the black page.
-        clip(shape).background(NightCard).border(1.dp, Color(0x14FFFFFF), shape)
-    } else clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
+fun Modifier.nightPage(): Modifier = if (MaterialTheme.colorScheme.background == Color.Black) background(NightPage) else this
+
+/** Fill of buttons and pills: a veil over whatever is behind, instead of a grey of its own. */
+val softFill: Color @Composable get() =
+    if (MaterialTheme.colorScheme.background == Color.Black) Color(0x1C9DB8E8) else Color(0x12203A66)
 
 @Composable
 fun isDark(config: Config) = when (config.theme) {
@@ -81,21 +77,19 @@ fun TpmsTheme(config: Config, content: @Composable () -> Unit) {
         primary = accent, onPrimary = Color(0xFF0B111C),
         background = Color.Black, onBackground = Color(0xFFF1F3F8),
         surface = Color.Black, onSurface = Color(0xFFF1F3F8), onSurfaceVariant = Color(0xFF9AA3B3),
-        surfaceContainer = Color(0xFF0B111D), surfaceContainerHigh = Color(0xFF1B2029), surfaceContainerHighest = Color(0xFF282E39),
+        surfaceContainer = Color(0xFF0B111D), surfaceContainerHigh = Color(0xFF111A2A), surfaceContainerHighest = Color(0xFF1C2638),
         surfaceContainerLow = Color(0xFF0B111D),
         outlineVariant = Color(0xFF262B35), error = Color(0xFFFF6B68),
     ) else lightColorScheme(
         primary = accent, onPrimary = Color.White,
         background = Color(0xFFF1F2F6), onBackground = Color(0xFF14171D),
         surface = Color(0xFFF1F2F6), onSurface = Color(0xFF14171D), onSurfaceVariant = Color(0xFF5D6573),
-        surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFEEF0F5), surfaceContainerHighest = Color(0xFFE1E4EB),
+        surfaceContainer = Color.White, surfaceContainerHigh = Color.White, surfaceContainerHighest = Color(0xFFE1E4EB),
         surfaceContainerLow = Color.White,
         outlineVariant = Color(0xFFE4E7EE), error = Color(0xFFD0302F),
     )
     val base = if (dark) ArtColors.Dark else ArtColors.Light
-    val art = remember(dark, accent) {
-        with(base) { ArtColors(ink, muted, grid, body, bodyEdge, glass, accent.toArgb(), ok, warning, critical, line, sheen) }
-    }
+    val art = remember(dark, accent) { base.copy(accent = accent.toArgb()) }
     val formatter = remember(context, config) { Formatter(context, config) }
     val d = Typography()
     MaterialTheme(

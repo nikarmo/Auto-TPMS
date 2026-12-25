@@ -52,6 +52,13 @@ class PhoneScreensTest {
         root("monitor-puncture", Tab.MONITOR)
     }
 
+    @Test fun monitorPartial() {
+        Repo.updateConfig { it.copy(includeSpare = true) }
+        Repo.onPacket(Packet("80:EA:CA:10:4B:11", 231.0, 24.0, 95, false, "TPMS-16", Wheel.FL, -58))
+        Repo.assign("80:EA:CA:10:4B:11", Wheel.FL)
+        root("monitor-partial", Tab.MONITOR)
+    }
+
     @Test @Config(qualifiers = "+notnight") fun monitorLight() {
         demo(DemoScenario.SLOW_LEAK)
         root("monitor-light", Tab.MONITOR)
@@ -80,11 +87,24 @@ class PhoneScreensTest {
 
     @Test fun settings() = root("settings", Tab.SETTINGS)
 
-    @Test fun sensors() {
+    @Test fun sensors() = sensors("sensors")
+
+    @Test @Config(qualifiers = "+notnight") fun sensorsLight() = sensors("sensors-light")
+
+    @Test @Config(qualifiers = "+notnight") fun settingsLight() = root("settings-light", Tab.SETTINGS)
+
+    @Test @Config(fontScale = 1.5f) fun sensorsLargeFont() = sensors("sensors-large-font")
+
+    @Test fun sensorsMotorcycle() {
+        Repo.updateConfig { it.copy(vehicleType = VehicleType.MOTORCYCLE) }
+        sensors("sensors-motorcycle")
+    }
+
+    private fun sensors(name: String) {
         Repo.setScan(ScanStatus.SCANNING)
         Repo.onPacket(Packet("80:EA:CA:10:4B:11", 231.0, 24.0, 95, false, "TPMS-16", Wheel.FL, -58))
         Repo.onPacket(Packet("81:EA:CA:10:4B:12", 228.0, 23.0, 94, false, "TPMS-16", Wheel.FR, -66))
         Repo.assign("80:EA:CA:10:4B:11", Wheel.FL)
-        root("sensors", Tab.SENSORS)
+        root(name, Tab.SENSORS)
     }
 }

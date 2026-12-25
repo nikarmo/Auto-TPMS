@@ -48,27 +48,32 @@ fun HistoryPage(s: AppState) {
     }
     Page(stringResource(R.string.tab_history)) {
         if (s.demo != null) Notice(stringResource(R.string.demo_active), stringResource(R.string.demo_exit)) { Repo.setDemo(null) }
-        Section(stringResource(R.string.trend)) {
+        Section(
+            stringResource(R.string.trend),
+            action = {
+                if (s.activeTires.any { it.history.isNotEmpty() }) TextButton({ export.launch("autotpms.csv") }) { Text(stringResource(R.string.export_csv)) }
+            },
+        ) {
             // One small chart per wheel, laid out like the vehicle and sharing one scale.
             val windows = s.activeTires.associate { it.wheel to TrendArt.window(it.history) }
             val range = TrendArt.range(windows.values.filterNotNull(), s.config.wheels.map(s.config::targetKpa))
             s.config.wheels.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     pair.forEach { w ->
                         Column(Modifier.weight(1f)) {
                             Text(fmt.wheel(w), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Trend(windows[w], range, s.config.targetKpa(w), fmt.wheel(w), Modifier.fillMaxWidth().height(140.dp))
+                            Trend(windows[w], range, s.config.targetKpa(w), fmt.wheel(w), Modifier.fillMaxWidth().height(164.dp))
                         }
                     }
                 }
             }
-            if (s.activeTires.any { it.history.isNotEmpty() }) {
-                SoftButton(stringResource(R.string.export_csv), Modifier.fillMaxWidth(), R.drawable.ic_share) { export.launch("autotpms.csv") }
-            }
         }
-        Section(stringResource(R.string.history_alerts)) {
+        Section(
+            stringResource(R.string.history_alerts),
+            action = { if (s.alerts.isNotEmpty()) TextButton({ Repo.clearAlerts() }) { Text(stringResource(R.string.clear)) } },
+        ) {
             val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-            s.alerts.forEach { a ->
+            Rows(s.alerts) { a ->
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         StatusLine(a.code.severity, "${fmt.wheel(a.wheel)}: ${fmt.code(a.code)}", size = 14)
@@ -78,7 +83,6 @@ fun HistoryPage(s: AppState) {
                 }
             }
             if (s.alerts.isEmpty()) Text(stringResource(R.string.history_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else SoftButton(stringResource(R.string.clear), Modifier.fillMaxWidth()) { Repo.clearAlerts() }
         }
     }
 }
