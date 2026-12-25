@@ -2,10 +2,12 @@ package io.github.nikarmo.autotpms.draw
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ComposeShader
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -168,16 +170,20 @@ object VehicleArt {
         }
         canvas.drawPath(body, paint(c.body))
 
-        // Bonnet: a soft highlight down the middle that fades out before the wings and the nose
+        // Bonnet: light runs along the windscreen edge and fades towards the nose. The rings are centred
+        // so that the first one (radius 63) matches the curve of the glass.
+        val alongGlass = RadialGradient(
+            W / 2, 121f, 110f,
+            intArrayOf(withAlpha(c.sheen, 150), withAlpha(c.sheen, 150), withAlpha(c.sheen, 65), withAlpha(c.sheen, 0)),
+            floatArrayOf(0f, 63f / 110, 80f / 110, 1f), Shader.TileMode.CLAMP,
+        )
+        val towardsWings = LinearGradient(
+            18f, 0f, 102f, 0f, intArrayOf(0, -0x1000000, -0x1000000, 0), floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP,
+        )
         canvas.save()
         canvas.clipPath(body)
-        canvas.translate(W / 2, 46f)
-        canvas.scale(1f, 0.85f)
-        canvas.drawCircle(0f, 0f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                0f, 0f, 40f, intArrayOf(withAlpha(c.sheen, 125), withAlpha(c.sheen, 60), withAlpha(c.sheen, 0)),
-                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
-            )
+        canvas.drawRect(0f, 0f, W, 72f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = ComposeShader(alongGlass, towardsWings, PorterDuff.Mode.DST_IN)
         })
         canvas.restore()
         mirrored(canvas, soft) { moveTo(41f, 11f); cubicTo(35f, 22f, 31f, 36f, 29f, 58f) }
