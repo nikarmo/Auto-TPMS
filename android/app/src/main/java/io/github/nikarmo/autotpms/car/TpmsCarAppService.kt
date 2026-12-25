@@ -162,12 +162,12 @@ class DashboardScreen(carContext: CarContext, canvas: CarCanvas? = null) : LiveS
     override val scene = object : Scene {
         override fun draw(canvas: Canvas, area: RectF, dp: Float) {
             val s = Repo.state.value
-            CarArt.monitor(canvas, area, s.config.vehicleType, if (mode(s) == Mode.DASHBOARD) labels(s) else emptyList(), dp)
+            CarArt.monitor(canvas, area, s.config.vehicleType, name(s), if (mode(s) == Mode.DASHBOARD) labels(s) else emptyList(), dp)
         }
 
         override fun tap(area: RectF, x: Float, y: Float) {
             val s = Repo.state.value
-            if (mode(s) == Mode.DASHBOARD) CarArt.wheelAt(area, s.config.vehicleType, x, y)?.let(::openWheels)
+            if (mode(s) == Mode.DASHBOARD) CarArt.wheelAt(area, s.config.vehicleType, s.config.includeSpare, x, y)?.let(::openWheels)
         }
     }
 
@@ -227,7 +227,10 @@ class DashboardScreen(carContext: CarContext, canvas: CarCanvas? = null) : LiveS
         else message.setTitle(text(R.string.app_name)).setHeaderAction(Action.APP_ICON).build()
     }
 
-    private fun title(s: AppState) = if (s.demo != null) text(R.string.demo_active) else s.config.vehicleName.ifBlank { text(R.string.app_name) }
+    /** The vehicle's name stands above its picture, so the header does not repeat it. */
+    private fun title(s: AppState) = text(if (s.demo != null) R.string.demo_active else R.string.app_name)
+
+    private fun name(s: AppState) = s.config.vehicleName.ifBlank { text(R.string.my_car) }
 
     private fun exitDemo() = Action.Builder().setTitle(text(R.string.demo_exit)).setOnClickListener { Repo.setDemo(null); invalidate() }.build()
 
@@ -271,7 +274,7 @@ class DashboardScreen(carContext: CarContext, canvas: CarCanvas? = null) : LiveS
         val now = Repo.clock()
         val fmt = Formatter(carContext, s.config)
         val pane = Pane.Builder()
-            .setImage(CarIcon.Builder(IconCompat.createWithBitmap(VehicleArt.dashboard(IMAGE_PX, s.config.vehicleType, labels(s), colors))).build())
+            .setImage(CarIcon.Builder(IconCompat.createWithBitmap(VehicleArt.dashboard(IMAGE_PX, s.config.vehicleType, name(s), labels(s), colors))).build())
         // A pane fits four rows; the spare is drawn on the car and has its own tile.
         s.activeTires.filter { it.wheel != Wheel.SPARE }.forEach {
             val code = s.code(it.wheel, now)
