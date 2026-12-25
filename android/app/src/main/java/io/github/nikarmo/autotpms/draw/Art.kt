@@ -3,6 +3,7 @@ package io.github.nikarmo.autotpms.draw
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.ComposeShader
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -25,9 +26,8 @@ import kotlin.math.min
 /** Colours used by the drawings, which are shared by the phone (Compose) and the car (bitmaps). */
 data class ArtColors(
     val ink: Int, val muted: Int, val grid: Int, val ok: Int, val warning: Int, val critical: Int, val accent: Int,
-    /** Vehicle: paint from nose to tail, windows, tyres, faint edges, lamps and the shadow underneath. */
-    val paintTop: Int, val paintBottom: Int, val glass: Int, val tyre: Int, val edge: Int,
-    val headlamp: Int, val tailLamp: Int, val shadow: Int,
+    /** Vehicle: paint and its light end, windows, small parts, edges (drawn faintly) and the shadow underneath. */
+    val body: Int, val sheen: Int, val glass: Int, val bodyEdge: Int, val line: Int, val shadow: Int,
     /** Strength of the light spilling from a wheel in trouble, 0-255. */
     val glow: Int,
 ) {
@@ -42,14 +42,14 @@ data class ArtColors(
         val Dark = ArtColors(
             ink = 0xFFF1F3F8.toInt(), muted = 0xFF98A0AF.toInt(), grid = 0xFF303540.toInt(),
             ok = 0xFF4CD08E.toInt(), warning = 0xFFFBB315.toInt(), critical = 0xFFFF6B68.toInt(), accent = 0xFF8AB4F8.toInt(),
-            paintTop = 0xFF303949.toInt(), paintBottom = 0xFF1A202B.toInt(), glass = 0xFF0A0E15.toInt(), tyre = 0xFF343C4A.toInt(),
-            edge = 0x48AAB6C8, headlamp = 0xFF64718A.toInt(), tailLamp = 0xFF7A373B.toInt(), shadow = 0x00000000, glow = 112,
+            body = 0xFF20252F.toInt(), sheen = 0xFF6E7885.toInt(), glass = 0xFF35435C.toInt(), bodyEdge = 0xFF4A5264.toInt(),
+            line = 0xFFD5DEE8.toInt(), shadow = 0x00000000, glow = 112,
         )
         val Light = ArtColors(
             ink = 0xFF14171D.toInt(), muted = 0xFF626A78.toInt(), grid = 0xFFE1E4EB.toInt(),
             ok = 0xFF12834C.toInt(), warning = 0xFFB26A00.toInt(), critical = 0xFFD0302F.toInt(), accent = 0xFF1A66D0.toInt(),
-            paintTop = 0xFFFFFFFF.toInt(), paintBottom = 0xFFE7EAF1.toInt(), glass = 0xFFAFBCD0.toInt(), tyre = 0xFFB9C1CE.toInt(),
-            edge = 0x487C889C, headlamp = 0xFFC3CDDC.toInt(), tailLamp = 0xFFD99A9A.toInt(), shadow = 0x4A8B98B0, glow = 64,
+            body = 0xFFF0F2F7.toInt(), sheen = 0xFFFFFFFF.toInt(), glass = 0xFFC5D3EA.toInt(), bodyEdge = 0xFFB4BBC9.toInt(),
+            line = 0xFF566070.toInt(), shadow = 0x4A8B98B0, glow = 64,
         )
     }
 }
@@ -78,10 +78,10 @@ object VehicleArt {
     private fun wheelRect(w: Wheel, type: VehicleType) = when {
         type == VehicleType.MOTORCYCLE && w == Wheel.FL -> RectF(53f, 6f, 67f, 62f)
         type == VehicleType.MOTORCYCLE -> RectF(51f, 156f, 69f, 214f)
-        w == Wheel.FL -> RectF(12f, 35f, 24f, 66f)
-        w == Wheel.FR -> RectF(96f, 35f, 108f, 66f)
-        w == Wheel.RL -> RectF(12f, 151f, 24f, 182f)
-        w == Wheel.RR -> RectF(96f, 151f, 108f, 182f)
+        w == Wheel.FL -> RectF(18f, 34f, 28f, 64f)
+        w == Wheel.FR -> RectF(92f, 34f, 102f, 64f)
+        w == Wheel.RL -> RectF(18f, 152f, 28f, 182f)
+        w == Wheel.RR -> RectF(92f, 152f, 102f, 182f)
         else -> RectF(47f, 167f, 73f, 193f)
     }
 
@@ -116,9 +116,16 @@ object VehicleArt {
         canvas.save()
         canvas.translate(bounds.centerX() - W * scale / 2, bounds.centerY() - H * scale / 2)
         canvas.scale(scale, scale)
-        if (type == VehicleType.CAR) drawShadow(canvas, c)
-        severities.filterKeys { it != Wheel.SPARE }.forEach { (w, s) -> drawWheel(canvas, wheelRect(w, type), s, c) }
-        if (type == VehicleType.CAR) drawCar(canvas, c) else drawMotorcycle(canvas, c)
+        val wheels = severities.filterKeys { it != Wheel.SPARE }
+        if (type == VehicleType.CAR) {
+            drawShadow(canvas, c)
+            drawCar(canvas, c)
+            // Wheels are hidden under the bodywork; one in trouble shines through.
+            wheels.filterValues { it >= Severity.WARNING }.forEach { (w, s) -> drawWheel(canvas, wheelRect(w, type), s, c) }
+        } else {
+            wheels.forEach { (w, s) -> drawWheel(canvas, wheelRect(w, type), s, c) }
+            drawMotorcycle(canvas, c)
+        }
         severities[Wheel.SPARE]?.let {
             val r = wheelRect(Wheel.SPARE, type)
             val color = if (it >= Severity.WARNING) c.of(it) else c.muted
@@ -132,7 +139,7 @@ object VehicleArt {
     /** A plain tyre that lights up only when something is wrong. */
     private fun drawWheel(canvas: Canvas, r: RectF, s: Severity, c: ArtColors) {
         if (s >= Severity.WARNING) canvas.drawRoundRect(r, 5f, 5f, paint(c.of(s)).apply { maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL) })
-        canvas.drawRoundRect(r, 5f, 5f, paint(if (s >= Severity.WARNING) c.of(s) else c.tyre))
+        canvas.drawRoundRect(r, 5f, 5f, paint(if (s >= Severity.WARNING) c.of(s) else c.bodyEdge))
     }
 
     /** Draws [path] and its mirror image across the car's centre line. */
@@ -170,43 +177,74 @@ object VehicleArt {
         canvas.restore()
     }
 
-    /** Matte and nearly without lines: paint against dark windows is what makes the shape. */
-    private fun drawCar(canvas: Canvas, c: ArtColors) {
-        // Mirrors sit behind the body.
-        mirrored(canvas, paint(c.tyre)) {
-            moveTo(21f, 76f); cubicTo(16f, 77f, 10f, 80f, 9f, 84f); cubicTo(10f, 87f, 14f, 86f, 21f, 82f); close()
-        }
-        canvas.drawPath(carBody, Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
-            shader = LinearGradient(0f, 8f, 0f, 210f, c.paintTop, c.paintBottom, Shader.TileMode.CLAMP)
-        })
-        canvas.drawPath(carBody, paint(c.edge, 0.6f))
-        mirrored(canvas, paint(withAlpha(c.edge, 34), 0.6f)) { moveTo(41f, 11f); cubicTo(35f, 22f, 31f, 36f, 29f, 58f) }
+    private fun paintwork(top: Float, bottom: Float, c: ArtColors) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(0f, top, 0f, bottom, c.sheen, c.body, Shader.TileMode.CLAMP)
+    }
 
+    private fun drawCar(canvas: Canvas, c: ArtColors) {
+        // Faint on purpose: the shading should carry the shape, not the lines.
+        val edge = paint(withAlpha(c.line, 62), 0.7f)
+        val soft = paint(withAlpha(c.line, 34), 0.6f)
+        // Mirrors sit behind the body.
+        mirrored(canvas, paint(c.bodyEdge)) {
+            moveTo(21f, 76f); cubicTo(17f, 77f, 11f, 80f, 10f, 84f); cubicTo(10f, 87f, 14f, 87f, 21f, 82f); close()
+        }
+        canvas.drawPath(carBody, paint(c.body))
+
+        // Bonnet: light runs along the windscreen edge and fades towards the nose. The rings are centred
+        // so that the first one (radius 63) matches the curve of the glass.
+        val alongGlass = RadialGradient(
+            W / 2, 121f, 110f,
+            intArrayOf(withAlpha(c.sheen, 150), withAlpha(c.sheen, 150), withAlpha(c.sheen, 65), withAlpha(c.sheen, 0)),
+            floatArrayOf(0f, 63f / 110, 80f / 110, 1f), Shader.TileMode.CLAMP,
+        )
+        val towardsWings = LinearGradient(
+            18f, 0f, 102f, 0f, intArrayOf(0, -0x1000000, -0x1000000, 0), floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP,
+        )
+        canvas.save()
+        canvas.clipPath(carBody)
+        canvas.drawRect(0f, 0f, W, 72f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = ComposeShader(alongGlass, towardsWings, PorterDuff.Mode.DST_IN)
+        })
+        canvas.restore()
+        mirrored(canvas, soft) { moveTo(41f, 11f); cubicTo(35f, 22f, 31f, 36f, 29f, 58f) }
+
+        // Glasshouse: windscreen, roof, rear window
         canvas.drawPath(Path().apply {
             moveTo(25f, 70f); quadTo(60f, 48f, 95f, 70f); lineTo(86f, 93f); quadTo(60f, 87f, 34f, 93f); close()
-            moveTo(34f, 165f); quadTo(60f, 170f, 86f, 165f); lineTo(84f, 190f); quadTo(60f, 196f, 36f, 190f); close()
         }, paint(c.glass))
+        canvas.drawPath(Path().apply { moveTo(23f, 70f); quadTo(60f, 46f, 97f, 70f) }, edge)
+        val roof = Path().apply {
+            moveTo(34f, 93f); quadTo(60f, 87f, 86f, 93f); lineTo(86f, 165f); quadTo(60f, 170f, 34f, 165f); close()
+        }
+        canvas.drawPath(roof, paintwork(88f, 160f, c))
+        canvas.drawPath(roof, soft)
+        canvas.drawPath(Path().apply {
+            moveTo(34f, 165f); quadTo(60f, 170f, 86f, 165f); lineTo(86f, 192f); quadTo(60f, 198f, 34f, 192f); close()
+        }, paint(c.glass))
+        canvas.drawPath(Path().apply { moveTo(34f, 165f); quadTo(60f, 170f, 86f, 165f) }, edge)
+        canvas.drawPath(Path().apply { moveTo(34f, 192f); quadTo(60f, 198f, 86f, 192f) }, edge)
+
+        // Roof rails and side windows
         mirrored(canvas, paint(c.glass)) {
             moveTo(24.5f, 74f); lineTo(32f, 94f); lineTo(32f, 172f); lineTo(29f, 172f); cubicTo(25f, 150f, 24f, 110f, 24.5f, 74f); close()
         }
-        mirrored(canvas, paint(c.headlamp)) {
-            moveTo(22.5f, 27f); cubicTo(25.5f, 19.5f, 31f, 15f, 38f, 12f); lineTo(36f, 15f); cubicTo(31f, 17.5f, 27f, 21f, 24.5f, 26f); close()
-        }
-        mirrored(canvas, paint(c.tailLamp)) {
-            moveTo(27f, 201f); cubicTo(31f, 204.5f, 37f, 206f, 43f, 207f); lineTo(43f, 205f); cubicTo(38f, 204f, 33f, 202.5f, 28.5f, 199.5f); close()
-        }
+        mirrored(canvas, edge) { moveTo(23f, 70f); cubicTo(28f, 78f, 33f, 88f, 34f, 98f); lineTo(34f, 192f) }
+        mirrored(canvas, edge) { moveTo(23f, 72f); cubicTo(22f, 110f, 23.5f, 148f, 29.5f, 173f) }
+
+        canvas.drawPath(carBody, paint(withAlpha(c.line, 72), 0.8f))
     }
 
     private fun drawMotorcycle(canvas: Canvas, c: ArtColors) {
-        canvas.drawPath(Path().apply { moveTo(28f, 74f); quadTo(60f, 50f, 92f, 74f) }, paint(c.tyre, 5f))
+        canvas.drawPath(Path().apply { moveTo(28f, 74f); quadTo(60f, 50f, 92f, 74f) }, paint(c.bodyEdge, 5f))
         val body = Path().apply {
             moveTo(60f, 48f); cubicTo(80f, 60f, 78f, 100f, 74f, 124f); cubicTo(72f, 150f, 70f, 172f, 60f, 180f)
             cubicTo(50f, 172f, 48f, 150f, 46f, 124f); cubicTo(42f, 100f, 40f, 60f, 60f, 48f); close()
         }
-        canvas.drawPath(body, paint(c.paintTop))
-        canvas.drawPath(body, paint(c.edge, 0.8f))
+        canvas.drawPath(body, paint(c.body))
+        canvas.drawPath(body, paint(c.bodyEdge, 1.2f))
         canvas.drawPath(Path().apply { moveTo(50f, 122f); quadTo(60f, 116f, 70f, 122f); lineTo(64f, 168f); quadTo(60f, 172f, 56f, 168f); close() }, paint(c.glass))
-        canvas.drawLine(54f, 54f, 66f, 54f, paint(c.headlamp, 3f))
+        canvas.drawLine(54f, 54f, 66f, 54f, paint(c.accent, 3f))
     }
 
     /** Square dashboard picture for the car screen: vehicle in the middle, a reading beside every wheel. */
@@ -331,7 +369,7 @@ object TrendArt {
         val mark = selected ?: window.samples.last()
         if (selected != null) canvas.drawLine(x(mark.time), plot.top, x(mark.time), plot.bottom, paint(c.muted, u))
         val mx = x(mark.time).coerceIn(plot.left + 5 * u, plot.right - 5 * u)
-        canvas.drawCircle(mx, y(mark.kpa), 6 * u, paint(c.paintBottom))
+        canvas.drawCircle(mx, y(mark.kpa), 6 * u, paint(c.body))
         canvas.drawCircle(mx, y(mark.kpa), 4 * u, paint(c.accent))
 
         val time = DateFormat.getTimeInstance(DateFormat.SHORT)
