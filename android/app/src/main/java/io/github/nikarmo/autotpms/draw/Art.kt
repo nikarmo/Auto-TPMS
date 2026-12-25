@@ -22,6 +22,8 @@ import kotlin.math.min
 class ArtColors(
     val ink: Int, val muted: Int, val grid: Int, val body: Int, val bodyEdge: Int, val glass: Int, val accent: Int,
     val ok: Int, val warning: Int, val critical: Int,
+    /** Bright edges and the light end of the paint gradient on the car drawing. */
+    val line: Int, val sheen: Int,
 ) {
     fun of(s: Severity) = when (s) {
         Severity.OK -> ok
@@ -34,10 +36,12 @@ class ArtColors(
         val Dark = ArtColors(
             0xFFF1F3F8.toInt(), 0xFF98A0AF.toInt(), 0xFF303540.toInt(), 0xFF20252F.toInt(), 0xFF4A5264.toInt(),
             0xFF35435C.toInt(), 0xFF8AB4F8.toInt(), 0xFF4CD08E.toInt(), 0xFFFBB315.toInt(), 0xFFFF6B68.toInt(),
+            0xFFD5DEE8.toInt(), 0xFF6E7885.toInt(),
         )
         val Light = ArtColors(
             0xFF14171D.toInt(), 0xFF626A78.toInt(), 0xFFE1E4EB.toInt(), 0xFFF0F2F7.toInt(), 0xFFB4BBC9.toInt(),
             0xFFC5D3EA.toInt(), 0xFF1A66D0.toInt(), 0xFF12834C.toInt(), 0xFFB26A00.toInt(), 0xFFD0302F.toInt(),
+            0xFF566070.toInt(), 0xFFFFFFFF.toInt(),
         )
     }
 }
@@ -66,11 +70,11 @@ object VehicleArt {
     private fun wheelRect(w: Wheel, type: VehicleType) = when {
         type == VehicleType.MOTORCYCLE && w == Wheel.FL -> RectF(53f, 6f, 67f, 62f)
         type == VehicleType.MOTORCYCLE -> RectF(51f, 156f, 69f, 214f)
-        w == Wheel.FL -> RectF(6f, 38f, 22f, 76f)
-        w == Wheel.FR -> RectF(98f, 38f, 114f, 76f)
-        w == Wheel.RL -> RectF(6f, 146f, 22f, 184f)
-        w == Wheel.RR -> RectF(98f, 146f, 114f, 184f)
-        else -> RectF(46f, 172f, 74f, 200f)
+        w == Wheel.FL -> RectF(15f, 34f, 27f, 64f)
+        w == Wheel.FR -> RectF(93f, 34f, 105f, 64f)
+        w == Wheel.RL -> RectF(15f, 152f, 27f, 182f)
+        w == Wheel.RR -> RectF(93f, 152f, 105f, 182f)
+        else -> RectF(47f, 167f, 73f, 193f)
     }
 
     fun draw(canvas: Canvas, bounds: RectF, type: VehicleType, severities: Map<Wheel, Severity>, c: ArtColors) {
@@ -79,8 +83,13 @@ object VehicleArt {
         canvas.translate(bounds.centerX() - W * scale / 2, bounds.centerY() - H * scale / 2)
         canvas.scale(scale, scale)
         val wheels = severities.filterKeys { it != Wheel.SPARE }
-        wheels.forEach { (w, s) -> drawWheel(canvas, wheelRect(w, type), s, c) }
-        if (type == VehicleType.CAR) drawCar(canvas, c) else drawMotorcycle(canvas, c)
+        if (type == VehicleType.CAR) {
+            drawCar(canvas, c)
+            wheels.forEach { (w, s) -> drawMarker(canvas, wheelRect(w, type), s, c) }
+        } else {
+            wheels.forEach { (w, s) -> drawWheel(canvas, wheelRect(w, type), s, c) }
+            drawMotorcycle(canvas, c)
+        }
         severities[Wheel.SPARE]?.let {
             val r = wheelRect(Wheel.SPARE, type)
             canvas.drawOval(r, paint(c.body))
@@ -100,36 +109,102 @@ object VehicleArt {
         canvas.drawRoundRect(r, 6f, 6f, paint(color, 1.6f))
     }
 
-    private fun drawCar(canvas: Canvas, c: ArtColors) {
-        val body = Path().apply {
-            moveTo(60f, 5f)
-            cubicTo(84f, 5f, 98f, 12f, 101f, 32f)
-            cubicTo(103f, 60f, 101f, 90f, 101f, 112f)
-            cubicTo(101f, 140f, 104f, 165f, 101f, 194f)
-            cubicTo(99f, 210f, 84f, 215f, 60f, 215f)
-            cubicTo(36f, 215f, 21f, 210f, 19f, 194f)
-            cubicTo(16f, 165f, 19f, 140f, 19f, 112f)
-            cubicTo(19f, 90f, 17f, 60f, 19f, 32f)
-            cubicTo(22f, 12f, 36f, 5f, 60f, 5f)
+    /** Arrow from the wheel towards its reading. The wheel itself only lights up when something is wrong. */
+    private fun drawMarker(canvas: Canvas, r: RectF, s: Severity, c: ArtColors) {
+        val color = c.of(s)
+        if (s >= Severity.WARNING) {
+            canvas.drawRoundRect(RectF(r).apply { inset(-4f, -4f) }, 9f, 9f, paint(withAlpha(color, 70)))
+            canvas.drawRoundRect(r, 5f, 5f, paint(color))
+        }
+        val out = if (r.centerX() < W / 2) -1 else 1
+        val x = W / 2 + out * 50f
+        val arrow = Path().apply {
+            moveTo(x + out * 10f, r.centerY())
+            lineTo(x, r.centerY() - 6f)
+            lineTo(x, r.centerY() + 6f)
             close()
         }
+        canvas.drawPath(arrow, if (s == Severity.UNKNOWN) paint(color, 1.4f) else paint(color))
+    }
+
+    /** Draws [path] and its mirror image across the car's centre line. */
+    private fun mirrored(canvas: Canvas, p: Paint, path: Path.() -> Unit) {
+        val half = Path().apply(path)
+        canvas.drawPath(half, p)
+        canvas.save()
+        canvas.scale(-1f, 1f, W / 2, 0f)
+        canvas.drawPath(half, p)
+        canvas.restore()
+    }
+
+    private fun paintwork(top: Float, bottom: Float, c: ArtColors) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(0f, top, 0f, bottom, c.sheen, c.body, Shader.TileMode.CLAMP)
+    }
+
+    private fun drawCar(canvas: Canvas, c: ArtColors) {
+        val edge = paint(c.line, 1.5f)
+        val soft = paint(withAlpha(c.line, 130), 1f)
+        val body = Path().apply {
+            moveTo(42f, 8f)
+            quadTo(60f, 6.5f, 78f, 8f)
+            cubicTo(90f, 12f, 100f, 19f, 102.5f, 29f)
+            cubicTo(105f, 42f, 103.5f, 58f, 103f, 74f)
+            cubicTo(102.5f, 100f, 102.5f, 120f, 103f, 142f)
+            cubicTo(104.5f, 155f, 104.5f, 166f, 103f, 176f)
+            cubicTo(100.5f, 188f, 97f, 197f, 93f, 204f)
+            quadTo(60f, 216f, 27f, 204f)
+            cubicTo(23f, 197f, 19.5f, 188f, 17f, 176f)
+            cubicTo(15.5f, 166f, 15.5f, 155f, 17f, 142f)
+            cubicTo(17.5f, 120f, 17.5f, 100f, 17f, 74f)
+            cubicTo(16.5f, 58f, 15f, 42f, 17.5f, 29f)
+            cubicTo(20f, 19f, 30f, 12f, 42f, 8f)
+            close()
+        }
+        // Mirrors sit behind the body.
+        mirrored(canvas, paint(c.line)) {
+            moveTo(21f, 76f); cubicTo(17f, 77f, 11f, 80f, 10f, 84f); cubicTo(10f, 87f, 14f, 87f, 21f, 82f); close()
+        }
         canvas.drawPath(body, paint(c.body))
-        canvas.drawPath(body, paint(c.bodyEdge, 1.6f))
-        val glass = paint(c.glass)
+
+        // Bonnet, bulging over the wings
+        val bonnet = Path().apply {
+            moveTo(23f, 68f)
+            cubicTo(20f, 52f, 20f, 40f, 24f, 34f)
+            cubicTo(31f, 25f, 44f, 24f, 60f, 24f)
+            cubicTo(76f, 24f, 89f, 25f, 96f, 34f)
+            cubicTo(100f, 40f, 100f, 52f, 97f, 68f)
+            quadTo(60f, 46f, 23f, 68f)
+            close()
+        }
+        canvas.drawPath(bonnet, paintwork(22f, 62f, c))
+        canvas.drawPath(bonnet, soft)
+        mirrored(canvas, soft) { moveTo(44f, 26f); quadTo(42f, 36f, 42.5f, 45f) }
+        mirrored(canvas, soft) { moveTo(39f, 10f); cubicTo(33f, 20f, 29f, 32f, 28f, 50f) }
+
+        // Glasshouse: windscreen, roof, rear window
         canvas.drawPath(Path().apply {
-            moveTo(27f, 78f); quadTo(60f, 58f, 93f, 78f); lineTo(86f, 100f); quadTo(60f, 92f, 34f, 100f); close()
-        }, glass)
+            moveTo(25f, 70f); quadTo(60f, 48f, 95f, 70f); lineTo(86f, 93f); quadTo(60f, 87f, 34f, 93f); close()
+        }, paint(c.glass))
+        canvas.drawPath(Path().apply { moveTo(23f, 70f); quadTo(60f, 46f, 97f, 70f) }, edge)
+        val roof = Path().apply {
+            moveTo(34f, 93f); quadTo(60f, 87f, 86f, 93f); lineTo(86f, 165f); quadTo(60f, 170f, 34f, 165f); close()
+        }
+        canvas.drawPath(roof, paintwork(88f, 160f, c))
+        canvas.drawPath(roof, soft)
         canvas.drawPath(Path().apply {
-            moveTo(34f, 168f); quadTo(60f, 174f, 86f, 168f); lineTo(91f, 185f); quadTo(60f, 196f, 29f, 185f); close()
-        }, glass)
-        canvas.drawPath(Path().apply { moveTo(25f, 86f); lineTo(31f, 104f); lineTo(31f, 164f); lineTo(25f, 178f); close() }, glass)
-        canvas.drawPath(Path().apply { moveTo(95f, 86f); lineTo(89f, 104f); lineTo(89f, 164f); lineTo(95f, 178f); close() }, glass)
-        val crease = paint(c.bodyEdge, 1.1f)
-        canvas.drawPath(Path().apply { moveTo(38f, 14f); quadTo(33f, 40f, 34f, 62f); moveTo(82f, 14f); quadTo(87f, 40f, 86f, 62f) }, crease)
-        val lamp = paint(c.accent, 3f)
-        canvas.drawPath(Path().apply { moveTo(24f, 24f); quadTo(27f, 14f, 38f, 11f); moveTo(96f, 24f); quadTo(93f, 14f, 82f, 11f) }, lamp)
-        val tail = paint(withAlpha(c.critical, 170), 3f)
-        canvas.drawPath(Path().apply { moveTo(23f, 199f); quadTo(27f, 208f, 40f, 210f); moveTo(97f, 199f); quadTo(93f, 208f, 80f, 210f) }, tail)
+            moveTo(34f, 165f); quadTo(60f, 170f, 86f, 165f); lineTo(86f, 192f); quadTo(60f, 198f, 34f, 192f); close()
+        }, paint(c.glass))
+        canvas.drawPath(Path().apply { moveTo(34f, 165f); quadTo(60f, 170f, 86f, 165f) }, edge)
+        canvas.drawPath(Path().apply { moveTo(34f, 192f); quadTo(60f, 198f, 86f, 192f) }, edge)
+
+        // Roof rails and side windows
+        mirrored(canvas, paint(c.glass)) {
+            moveTo(24.5f, 74f); lineTo(32f, 94f); lineTo(32f, 172f); lineTo(29f, 172f); cubicTo(25f, 150f, 24f, 110f, 24.5f, 74f); close()
+        }
+        mirrored(canvas, edge) { moveTo(23f, 70f); cubicTo(28f, 78f, 33f, 88f, 34f, 98f); lineTo(34f, 192f) }
+        mirrored(canvas, edge) { moveTo(23f, 72f); cubicTo(22f, 110f, 23.5f, 148f, 29.5f, 173f) }
+
+        canvas.drawPath(body, paint(c.line, 1.8f))
     }
 
     private fun drawMotorcycle(canvas: Canvas, c: ArtColors) {

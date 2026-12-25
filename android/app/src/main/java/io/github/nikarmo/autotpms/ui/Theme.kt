@@ -65,7 +65,7 @@ fun TpmsTheme(config: Config, content: @Composable () -> Unit) {
     )
     val base = if (dark) ArtColors.Dark else ArtColors.Light
     val art = remember(dark, accent) {
-        with(base) { ArtColors(ink, muted, grid, body, bodyEdge, glass, accent.toArgb(), ok, warning, critical) }
+        with(base) { ArtColors(ink, muted, grid, body, bodyEdge, glass, accent.toArgb(), ok, warning, critical, line, sheen) }
     }
     val formatter = remember(context, config) { Formatter(context, config) }
     val d = Typography()
