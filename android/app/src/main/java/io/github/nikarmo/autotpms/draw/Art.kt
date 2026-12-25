@@ -142,8 +142,9 @@ object VehicleArt {
     }
 
     private fun drawCar(canvas: Canvas, c: ArtColors) {
-        val edge = paint(c.line, 1.5f)
-        val soft = paint(withAlpha(c.line, 130), 1f)
+        // Faint on purpose: the shading should carry the shape, not the lines.
+        val edge = paint(withAlpha(c.line, 95), 0.9f)
+        val soft = paint(withAlpha(c.line, 45), 0.7f)
         val body = Path().apply {
             moveTo(42f, 8f)
             quadTo(60f, 6.5f, 78f, 8f)
@@ -161,7 +162,7 @@ object VehicleArt {
             close()
         }
         // Mirrors sit behind the body.
-        mirrored(canvas, paint(c.line)) {
+        mirrored(canvas, paint(c.bodyEdge)) {
             moveTo(21f, 76f); cubicTo(17f, 77f, 11f, 80f, 10f, 84f); cubicTo(10f, 87f, 14f, 87f, 21f, 82f); close()
         }
         canvas.drawPath(body, paint(c.body))
@@ -204,7 +205,7 @@ object VehicleArt {
         mirrored(canvas, edge) { moveTo(23f, 70f); cubicTo(28f, 78f, 33f, 88f, 34f, 98f); lineTo(34f, 192f) }
         mirrored(canvas, edge) { moveTo(23f, 72f); cubicTo(22f, 110f, 23.5f, 148f, 29.5f, 173f) }
 
-        canvas.drawPath(body, paint(c.line, 1.8f))
+        canvas.drawPath(body, paint(withAlpha(c.line, 105), 1f))
     }
 
     private fun drawMotorcycle(canvas: Canvas, c: ArtColors) {
