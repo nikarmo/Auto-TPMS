@@ -9,6 +9,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -27,8 +28,8 @@ data class ArtColors(
     val ink: Int, val muted: Int, val grid: Int, val ok: Int, val warning: Int, val critical: Int, val accent: Int,
     /** Vehicle: paint and its light end, windows, small parts, edges (drawn faintly) and the shadow underneath. */
     val body: Int, val sheen: Int, val glass: Int, val bodyEdge: Int, val line: Int, val shadow: Int,
-    /** Strength of the light spilling from a wheel in trouble, 0-255. */
-    val glow: Int,
+    /** Strength of the light spilling from a wheel in trouble and how far the bodywork above it gives way, 0-255. */
+    val glow: Int, val seeThrough: Int,
 ) {
     fun of(s: Severity) = when (s) {
         Severity.OK -> ok
@@ -42,13 +43,13 @@ data class ArtColors(
             ink = 0xFFF1F3F8.toInt(), muted = 0xFF98A0AF.toInt(), grid = 0xFF303540.toInt(),
             ok = 0xFF4CD08E.toInt(), warning = 0xFFFBB315.toInt(), critical = 0xFFFF6B68.toInt(), accent = 0xFF8AB4F8.toInt(),
             body = 0xFF20252F.toInt(), sheen = 0xFF6E7885.toInt(), glass = 0xFF35435C.toInt(), bodyEdge = 0xFF4A5264.toInt(),
-            line = 0xFFD5DEE8.toInt(), shadow = 0x00000000, glow = 112,
+            line = 0xFFD5DEE8.toInt(), shadow = 0x00000000, glow = 112, seeThrough = 198,
         )
         val Light = ArtColors(
             ink = 0xFF14171D.toInt(), muted = 0xFF626A78.toInt(), grid = 0xFFE1E4EB.toInt(),
             ok = 0xFF12834C.toInt(), warning = 0xFFB26A00.toInt(), critical = 0xFFD0302F.toInt(), accent = 0xFF1A66D0.toInt(),
             body = 0xFFF0F2F7.toInt(), sheen = 0xFFFFFFFF.toInt(), glass = 0xFFC5D3EA.toInt(), bodyEdge = 0xFFB4BBC9.toInt(),
-            line = 0xFF566070.toInt(), shadow = 0x4A8B98B0, glow = 64,
+            line = 0xFF566070.toInt(), shadow = 0x4A8B98B0, glow = 64, seeThrough = 198,
         )
     }
 }
@@ -94,10 +95,10 @@ object VehicleArt {
     private fun wheelRect(w: Wheel, type: VehicleType) = when {
         type == VehicleType.MOTORCYCLE && w == Wheel.FL -> RectF(53f, 6f, 67f, 62f)
         type == VehicleType.MOTORCYCLE -> RectF(51f, 156f, 69f, 214f)
-        w == Wheel.FL -> RectF(17f, 32.5f, 30.5f, 65.5f)
-        w == Wheel.FR -> RectF(89.5f, 32.5f, 103f, 65.5f)
-        w == Wheel.RL -> RectF(17f, 150.5f, 30.5f, 183.5f)
-        w == Wheel.RR -> RectF(89.5f, 150.5f, 103f, 183.5f)
+        w == Wheel.FL -> RectF(19f, 32.5f, 32.5f, 65.5f)
+        w == Wheel.FR -> RectF(87.5f, 32.5f, 101f, 65.5f)
+        w == Wheel.RL -> RectF(19f, 150.5f, 32.5f, 183.5f)
+        w == Wheel.RR -> RectF(87.5f, 150.5f, 101f, 183.5f)
         else -> RectF(47f, 167f, 73f, 193f)
     }
 
@@ -138,9 +139,10 @@ object VehicleArt {
         val wheels = severities.filterKeys { it != Wheel.SPARE }
         if (type == VehicleType.CAR) {
             drawShadow(canvas, c)
-            drawCar(canvas, c)
-            // Wheels are hidden under the bodywork; one in trouble shines through.
-            wheels.filterValues { it >= Severity.WARNING }.forEach { (w, s) -> drawWheel(canvas, wheelRect(w, type), 2.8f, s, c) }
+            // Wheels are hidden under the bodywork; one in trouble shines through it.
+            val lit = wheels.filterValues { it >= Severity.WARNING }
+            lit.forEach { (w, s) -> drawWheel(canvas, wheelRect(w, type), 2.8f, s, c) }
+            if (lit.isEmpty()) drawCar(canvas, c) else drawCarOver(canvas, lit.keys.map { wheelRect(it, type) }, c)
         } else {
             wheels.forEach { (w, s) -> drawWheel(canvas, wheelRect(w, type), 5f, s, c) }
             drawMotorcycle(canvas, c)
@@ -159,6 +161,35 @@ object VehicleArt {
     private fun drawWheel(canvas: Canvas, r: RectF, corner: Float, s: Severity, c: ArtColors) {
         if (s >= Severity.WARNING) canvas.drawRoundRect(r, corner, corner, paint(c.of(s)).apply { maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL) })
         canvas.drawRoundRect(r, corner, corner, paint(if (s >= Severity.WARNING) c.of(s) else c.bodyEdge))
+    }
+
+    /** The car with its bodywork turned to tinted glass around [wheels], which stay underneath in their arches. */
+    private fun drawCarOver(canvas: Canvas, wheels: List<RectF>, c: ArtColors) {
+        canvas.saveLayer(null, null)
+        drawCar(canvas, c)
+        wheels.forEach { r ->
+            canvas.save()
+            canvas.translate(r.centerX(), r.centerY())
+            canvas.scale(1f, r.height() / r.width() * 0.72f)
+            val radius = r.width() * 2f
+            canvas.drawCircle(0f, 0f, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    0f, 0f, radius, intArrayOf(withAlpha(0, c.seeThrough), withAlpha(0, c.seeThrough), 0), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP,
+                )
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+            })
+            canvas.restore()
+        }
+        canvas.restore()
+        // The lip of the wheel arch and the outline of the car lie on top of the light.
+        canvas.save()
+        canvas.clipPath(carBody)
+        wheels.forEach { r ->
+            val arch = RectF(r).apply { inset(-3.2f, -4f) }
+            canvas.drawRoundRect(arch, 7f, 7f, paint(withAlpha(c.line, 70), 0.8f))
+        }
+        canvas.restore()
+        canvas.drawPath(carBody, paint(withAlpha(c.line, 40), 0.8f))
     }
 
     /** Draws [path] and its mirror image across the car's centre line. */
@@ -191,6 +222,8 @@ object VehicleArt {
     private fun drawShadow(canvas: Canvas, c: ArtColors) {
         if (c.shadow ushr 24 == 0) return
         canvas.save()
+        // Kept from under the car, where it would show through the bodywork above a lit wheel.
+        canvas.clipOutPath(carBody)
         canvas.translate(0f, 4f)
         canvas.drawPath(carBody, paint(c.shadow).apply { maskFilter = BlurMaskFilter(9f, BlurMaskFilter.Blur.NORMAL) })
         canvas.restore()
@@ -267,19 +300,22 @@ object VehicleArt {
     }
 
     /** Square dashboard picture for the car screen: vehicle in the middle, a reading beside every wheel. */
-    fun dashboard(size: Int, type: VehicleType, labels: List<WheelLabel>, c: ArtColors): Bitmap {
+    fun dashboard(size: Int, type: VehicleType, name: String, labels: List<WheelLabel>, c: ArtColors): Bitmap {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val u = size / 480f
         panel(canvas, size.toFloat())
-        val vehicle = RectF(140 * u, 26 * u, 340 * u, 454 * u)
+        val title = paint(c.ink).apply { typeface = bold; textSize = 34 * u; textAlign = Paint.Align.CENTER }
+        fit(title, name, 436 * u)
+        canvas.drawText(name, 240 * u, 50 * u, title)
+        val vehicle = RectF(140 * u, 74 * u, 340 * u, 462 * u)
         val severities = labels.associate { it.wheel to it.severity }
         glow(canvas, vehicle, type, severities, c, 280 * u)
         draw(canvas, vehicle, type, severities, c)
         labels.filter { it.wheel != Wheel.SPARE }.forEach { l ->
             val right = l.wheel == Wheel.FR || l.wheel == Wheel.RR || type == VehicleType.MOTORCYCLE
             val x = if (right) 458 * u else 22 * u
-            val y = (if (l.wheel.isFront) 134 else 342) * u
+            val y = (if (l.wheel.isFront) 168 else 358) * u
             val align = if (right) Paint.Align.RIGHT else Paint.Align.LEFT
             val value = paint(if (l.severity >= Severity.WARNING) c.of(l.severity) else c.ink).apply {
                 typeface = bold

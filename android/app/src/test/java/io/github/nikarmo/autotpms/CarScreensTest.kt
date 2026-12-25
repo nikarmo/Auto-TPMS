@@ -137,13 +137,14 @@ class CarScreensTest {
     private val beside = Rect(500, 0, 1212, 895)
 
     @Test fun `the monitor fills every size of panel`() {
+        Repo.updateConfig { it.copy(vehicleName = "Škoda Octavia") }
         for (d in listOf(DemoScenario.NORMAL, DemoScenario.PUNCTURE, DemoScenario.SLOW_LEAK)) {
             Repo.setDemo(d)
             drive(60)
             val canvas = CarCanvas(car)
             val bmp = drawn("map-$d", canvas, DashboardScreen(car, canvas), 1212, 895, beside)
             assertTrue("dark", bmp.getColor(600, 880).luminance() < 0.05f)
-            assertTrue("something is drawn", (500 until 1212 step 4).any { x -> bmp.getPixel(x, 250).let { Color.red(it) > 150 } })
+            assertTrue("something is drawn", (500 until 1212 step 4).any { x -> (200 until 700 step 4).any { y -> Color.red(bmp.getPixel(x, y)) > 150 } })
         }
         for ((name, size) in mapOf("wide" to Rect(560, 0, 1900, 895), "narrow" to Rect(0, 330, 638, 895), "tiny" to Rect(300, 0, 560, 400))) {
             val canvas = CarCanvas(car)

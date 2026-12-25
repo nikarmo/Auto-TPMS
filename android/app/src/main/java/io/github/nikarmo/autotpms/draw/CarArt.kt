@@ -58,20 +58,30 @@ object CarArt {
         else -> c.ink
     }
 
-    /** The vehicle with a reading beside every wheel. Where it would get too small, just the readings. */
-    fun monitor(canvas: Canvas, area: RectF, type: VehicleType, labels: List<WheelLabel>, dp: Float) {
+    /** Where the vehicle goes: below its name, above the spare's reading. */
+    private fun vehicle(area: RectF, spare: Boolean): RectF {
+        val above = 0.17f
+        val total = 1 + above + if (spare) 0.13f else 0f
+        val h = min(area.height() * 0.96f / total, area.width() * 0.95f)
+        val top = area.centerY() - h * total / 2 + h * above
+        return RectF(area.centerX() - h * 0.3f, top, area.centerX() + h * 0.3f, top + h)
+    }
+
+    /** The vehicle under its [name], with a reading beside every wheel. Where it would get too small, just the readings. */
+    fun monitor(canvas: Canvas, area: RectF, type: VehicleType, name: String, labels: List<WheelLabel>, dp: Float) {
         val wheels = labels.filter { it.wheel != Wheel.SPARE }
         if (wheels.isNotEmpty() && compact(area, dp)) return readings(canvas, area, type, wheels)
         val spare = labels.find { it.wheel == Wheel.SPARE }
-        val h = min(area.height() * 0.88f, area.width() * 0.95f)
+        val vehicle = vehicle(area, spare != null)
+        val h = vehicle.height()
         val half = min(area.width(), h * 1.2f) / 2
         val x = area.centerX()
-        val top = area.centerY() - (if (spare != null) h / 0.88f else h) / 2
-        val vehicle = RectF(x - h * 0.3f, top, x + h * 0.3f, top + h)
+        val top = vehicle.top
         val severities = labels.associate { it.wheel to it.severity }
         VehicleArt.glow(canvas, vehicle, type, severities, c, h * 1.15f)
         VehicleArt.draw(canvas, vehicle, type, severities, c)
         val size = h * 0.14f
+        canvas.fitted(name, x, top - h * 0.065f, area.width(), text(c.ink, h * 0.085f, Paint.Align.CENTER, medium))
         wheels.forEach {
             val right = isRight(it.wheel, type)
             val align = if (right) Paint.Align.RIGHT else Paint.Align.LEFT
@@ -79,7 +89,7 @@ object CarArt {
         }
         if (spare != null) canvas.fitted(
             listOf(spare.name, spare.value, spare.detail).filter { it.isNotEmpty() }.joinToString("  "),
-            x, top + h / 0.88f - size * 0.1f, area.width(), text(severityColor(spare), size * 0.45f, Paint.Align.CENTER, medium),
+            x, top + h * 1.12f, area.width(), text(severityColor(spare), size * 0.45f, Paint.Align.CENTER, medium),
         )
     }
 
@@ -100,9 +110,9 @@ object CarArt {
     }
 
     /** Which wheel a tap on [monitor] is meant for: the nearest one. */
-    fun wheelAt(area: RectF, type: VehicleType, x: Float, y: Float): Wheel? = when {
+    fun wheelAt(area: RectF, type: VehicleType, spare: Boolean, x: Float, y: Float): Wheel? = when {
         !area.contains(x, y) -> null
-        y < area.centerY() -> if (type == VehicleType.CAR && x > area.centerX()) Wheel.FR else Wheel.FL
+        y < vehicle(area, spare).centerY() -> if (type == VehicleType.CAR && x > area.centerX()) Wheel.FR else Wheel.FL
         else -> if (type == VehicleType.CAR && x > area.centerX()) Wheel.RR else Wheel.RL
     }
 
