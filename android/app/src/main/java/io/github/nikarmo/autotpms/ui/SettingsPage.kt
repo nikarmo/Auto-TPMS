@@ -106,8 +106,10 @@ fun SettingsPage(s: AppState) {
             if (c.vehicleType == VehicleType.CAR) BodyCover(c.bodyCover) { v -> set { it.copy(bodyCover = v) } }
         }
         UpdateSettings()
-        if (s.demo == null) SoftButton(stringResource(R.string.try_demo), Modifier.fillMaxWidth(), R.drawable.ic_play) { Repo.setDemo(DemoScenario.NORMAL) }
-        else SoftButton(stringResource(R.string.demo_exit), Modifier.fillMaxWidth()) { Repo.setDemo(null) }
+        // As wide as the contents of the sections above.
+        val wide = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+        if (s.demo == null) SoftButton(stringResource(R.string.try_demo), wide, R.drawable.ic_play) { Repo.setDemo(DemoScenario.NORMAL) }
+        else SoftButton(stringResource(R.string.demo_exit), wide) { Repo.setDemo(null) }
     }
 }
 

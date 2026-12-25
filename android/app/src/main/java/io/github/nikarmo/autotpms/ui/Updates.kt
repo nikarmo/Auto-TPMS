@@ -85,7 +85,7 @@ private fun AndroidAutoHelp(update: AppUpdateInfo) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.update_aa_warning), fontSize = 13.sp, lineHeight = 18.sp, color = Color(LocalArt.current.warning))
         Text(stringResource(R.string.update_aa_phone), fontSize = 13.sp, lineHeight = 18.sp)
-        SoftButton(stringResource(R.string.update_aa_download)) {
+        SoftButton(stringResource(R.string.update_aa_download), Modifier.fillMaxWidth()) {
             // The browser saves it in Downloads, where AAEnabler can open it.
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.apkUrl))) }
         }
