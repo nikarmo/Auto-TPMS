@@ -6,6 +6,7 @@ import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -167,20 +168,19 @@ object VehicleArt {
         }
         canvas.drawPath(body, paint(c.body))
 
-        // Bonnet, bulging over the wings
-        val bonnet = Path().apply {
-            moveTo(23f, 68f)
-            cubicTo(20f, 52f, 20f, 40f, 24f, 34f)
-            cubicTo(31f, 25f, 44f, 24f, 60f, 24f)
-            cubicTo(76f, 24f, 89f, 25f, 96f, 34f)
-            cubicTo(100f, 40f, 100f, 52f, 97f, 68f)
-            quadTo(60f, 46f, 23f, 68f)
-            close()
-        }
-        canvas.drawPath(bonnet, paintwork(22f, 62f, c))
-        canvas.drawPath(bonnet, soft)
-        mirrored(canvas, soft) { moveTo(44f, 26f); quadTo(42f, 36f, 42.5f, 45f) }
-        mirrored(canvas, soft) { moveTo(39f, 10f); cubicTo(33f, 20f, 29f, 32f, 28f, 50f) }
+        // Bonnet: a soft highlight down the middle that fades out before the wings and the nose
+        canvas.save()
+        canvas.clipPath(body)
+        canvas.translate(W / 2, 46f)
+        canvas.scale(1f, 0.85f)
+        canvas.drawCircle(0f, 0f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                0f, 0f, 40f, intArrayOf(withAlpha(c.sheen, 125), withAlpha(c.sheen, 60), withAlpha(c.sheen, 0)),
+                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
+            )
+        })
+        canvas.restore()
+        mirrored(canvas, soft) { moveTo(41f, 11f); cubicTo(35f, 22f, 31f, 36f, 29f, 58f) }
 
         // Glasshouse: windscreen, roof, rear window
         canvas.drawPath(Path().apply {
