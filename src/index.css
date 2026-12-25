@@ -1,0 +1,179 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Android Auto "Cielo" Material 3 Expressive Dynamic Color Palettes */
+:root,
+[data-accent="sky"] {
+  --cielo-accent: #1a73e8;
+  --cielo-accent-hover: #1557b0;
+  --cielo-accent-soft: rgba(26, 115, 232, 0.13);
+  --cielo-accent-text: #1557b0;
+  --cielo-glow: rgba(59, 130, 246, 0.16);
+}
+
+.dark[data-accent="sky"],
+.dark [data-accent="sky"] {
+  --cielo-accent: #8ab4f8;
+  --cielo-accent-hover: #aecbfa;
+  --cielo-accent-soft: rgba(138, 180, 248, 0.16);
+  --cielo-accent-text: #a8c7fa;
+  --cielo-glow: rgba(138, 180, 248, 0.14);
+}
+
+[data-accent="sage"] {
+  --cielo-accent: #1e8e5a;
+  --cielo-accent-hover: #146c43;
+  --cielo-accent-soft: rgba(30, 142, 90, 0.13);
+  --cielo-accent-text: #146c43;
+  --cielo-glow: rgba(34, 197, 94, 0.14);
+}
+
+.dark[data-accent="sage"],
+.dark [data-accent="sage"] {
+  --cielo-accent: #7adba7;
+  --cielo-accent-hover: #9be8be;
+  --cielo-accent-soft: rgba(122, 219, 167, 0.16);
+  --cielo-accent-text: #9be8be;
+  --cielo-glow: rgba(122, 219, 167, 0.13);
+}
+
+[data-accent="amber"] {
+  --cielo-accent: #c96f16;
+  --cielo-accent-hover: #a1550b;
+  --cielo-accent-soft: rgba(201, 111, 22, 0.14);
+  --cielo-accent-text: #9a4f0a;
+  --cielo-glow: rgba(245, 158, 11, 0.15);
+}
+
+.dark[data-accent="amber"],
+.dark [data-accent="amber"] {
+  --cielo-accent: #f6b76b;
+  --cielo-accent-hover: #f9cc93;
+  --cielo-accent-soft: rgba(246, 183, 107, 0.16);
+  --cielo-accent-text: #fad29e;
+  --cielo-glow: rgba(246, 183, 107, 0.13);
+}
+
+[data-accent="violet"] {
+  --cielo-accent: #7357d6;
+  --cielo-accent-hover: #5b40bd;
+  --cielo-accent-soft: rgba(115, 87, 214, 0.14);
+  --cielo-accent-text: #5b40bd;
+  --cielo-glow: rgba(139, 92, 246, 0.15);
+}
+
+.dark[data-accent="violet"],
+.dark [data-accent="violet"] {
+  --cielo-accent: #c5b4ff;
+  --cielo-accent-hover: #d8ccff;
+  --cielo-accent-soft: rgba(197, 180, 255, 0.16);
+  --cielo-accent-text: #d8ccff;
+  --cielo-glow: rgba(197, 180, 255, 0.14);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  .dark body {
+    letter-spacing: 0.008em;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  /* Material 3 Expressive thick touch-friendly sliders */
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 14px;
+    border-radius: 9999px;
+    background: rgb(224 230 238);
+    outline: none;
+  }
+
+  .dark input[type="range"] {
+    background: rgb(36 41 51);
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 9999px;
+    background: var(--cielo-accent);
+    border: 3px solid #ffffff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+    cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .dark input[type="range"]::-webkit-slider-thumb {
+    border-color: #13161d;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:active {
+    transform: scale(1.14);
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 26px;
+    height: 26px;
+    border-radius: 9999px;
+    background: var(--cielo-accent);
+    border: 3px solid #ffffff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+    cursor: pointer;
+  }
+}
+
+.cielo-btn-primary {
+  background-color: var(--cielo-accent);
+  color: #ffffff;
+}
+
+.dark .cielo-btn-primary {
+  color: #0b111c;
+}
+
+.cielo-btn-primary:hover {
+  background-color: var(--cielo-accent-hover);
+}
+
+.cielo-tint-bg {
+  background-color: var(--cielo-accent-soft);
+  color: var(--cielo-accent-text);
+}
+
+.cielo-accent-text {
+  color: var(--cielo-accent-text);
+}
+
+.cielo-accent-ring {
+  box-shadow: inset 0 0 0 2px var(--cielo-accent);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

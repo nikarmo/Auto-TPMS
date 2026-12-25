@@ -1,0 +1,8 @@
+{
+  "name": "TreadLink TPMS",
+  "description": "Real-time Bluetooth TPMS tire pressure and temperature monitor designed for Android Auto head units and connected driving.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
