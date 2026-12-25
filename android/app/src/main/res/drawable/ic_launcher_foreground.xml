@@ -1,8 +1,11 @@
+<!-- The TPMS warning light: a tire cut across, open at the rim, with its tread on the road. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#8AB4F8" android:strokeWidth="6" android:strokeLineCap="round"
-        android:pathData="M40.5,71.5 A23,23 0 1 1 67.5,71.5" />
+    <path android:strokeColor="#8AB4F8" android:strokeWidth="5.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M40,30.5 L43,37 C35,40.5 30,47.5 30,56 C30,63 33.5,68.5 38.5,72 L69.5,72 C74.5,68.5 78,63 78,56 C78,47.5 73,40.5 65,37 L68,30.5" />
+    <path android:strokeColor="#8AB4F8" android:strokeWidth="4.6" android:strokeLineCap="round"
+        android:pathData="M40.5,74 V78.5 M49.5,74 V78.5 M58.5,74 V78.5 M67.5,74 V78.5" />
     <path android:strokeColor="#7ADBA7" android:strokeWidth="6" android:strokeLineCap="round"
-        android:pathData="M54,54 L64,44" />
-    <path android:fillColor="#FFFFFF" android:pathData="M54,48.5a5.5,5.5 0 1 0 0.01,0z" />
+        android:pathData="M54,41.5 V53" />
+    <path android:fillColor="#FFFFFF" android:pathData="M54,58.3a3.7,3.7 0 1 0 0.01,0z" />
 </vector>
