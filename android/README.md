@@ -30,8 +30,12 @@ there, install new versions with [AAEnabler](https://github.com/malebuffy/aaenab
 
 ## Android Auto
 
-- The app uses the **IOT** category. Android Auto draws the car screen from fixed templates; the car picture,
-  gauges and chart are our own (`draw/Art.kt`).
+- The car screen is drawn by the app (`draw/CarArt.kt`, `car/CarCanvas.kt`) on the surface that Android Auto lends to apps with
+  a map (`MapWithContentTemplate`, Car API 7). Android Auto puts its own card on top; ours holds only what the drawing does not say.
+- The service declares the **IOT** and **POI** categories. As **NAVIGATION** it could do without the card, but would then take the
+  place of the map instead of standing next to it.
+- When no surface arrives within 5 seconds, plain templates take over. After two such sessions in a row the app starts with
+  those, until its next version.
 - Android Auto allows unlimited refreshes only while the title and row titles stay the same.
   Keep live values in row text or images.
 - **Car emulator (DHU):** works with an APK installed from a computer.

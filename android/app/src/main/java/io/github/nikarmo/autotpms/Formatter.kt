@@ -2,6 +2,7 @@ package io.github.nikarmo.autotpms
 
 import android.content.Context
 import io.github.nikarmo.autotpms.core.*
+import io.github.nikarmo.autotpms.data.AppState
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -65,6 +66,38 @@ class Formatter(private val context: Context, private val config: Config) {
             Code.RAPID_LEAK -> R.string.code_rapid_leak
         }
     )
+
+    class Line(val severity: Severity, val title: String, val detail: String)
+
+    /** What the readings mean, in words: every fault, or the all-clear. */
+    fun summary(s: AppState, now: Long): List<Line> {
+        val faults = s.faults(now)
+        if (faults.isEmpty()) {
+            val silent = s.activeTires.count { it.packet == null }
+            val target = "${context.getString(R.string.target)} ${targets()}"
+            return listOf(
+                when (silent) {
+                    0 -> Line(Severity.OK, context.getString(R.string.all_good), target)
+                    s.activeTires.size -> Line(Severity.UNKNOWN, context.getString(R.string.no_data_yet), target)
+                    else -> Line(Severity.UNKNOWN, context.getString(R.string.partial_data), target)
+                }
+            )
+        }
+        return faults.map { (wheel, code) ->
+            val tire = s.tires.getValue(wheel)
+            val detail = when (code) {
+                Code.RAPID_LEAK -> tire.rateKpaPerMin.takeIf { it < 0 }?.let { context.getString(R.string.losing, pressure(-it)) }
+                Code.HIGH_TEMP -> tire.packet?.let { temperature(it.temperatureC) }
+                Code.LOW_BATTERY -> tire.packet?.batteryPercent?.let { "$it%" }
+                else -> null
+            } ?: tire.packet?.let { context.getString(R.string.off_target, delta(it.pressureKpa - config.targetKpa(wheel))) }
+            Line(code.severity, code(code), listOfNotNull(wheel(wheel), detail).joinToString(" · "))
+        }
+    }
+
+    /** "2.30 bar", or "2.30 / 2.50 bar" when the axles differ. */
+    fun targets(): String =
+        config.wheels.filter { it != Wheel.SPARE }.map { pressureValue(config.targetKpa(it)) }.distinct().joinToString(" / ") + " $pressureUnit"
 
     fun ago(time: Long, now: Long): String {
         val min = ((now - time) / 60_000).coerceAtLeast(0).toInt()

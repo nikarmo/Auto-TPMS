@@ -114,6 +114,8 @@
     <string name="decrease">Zmniejsz</string>
     <string name="increase">Zwiększ</string>
     <string name="car_details">Kafelki</string>
+    <string name="car_wheels">Koła</string>
+    <string name="car_state">Stan opon</string>
     <string name="car_no_sensors">Nie ma jeszcze czujników. Dodaj je w aplikacji na telefonie.</string>
     <string name="car_permission">Zezwól na telefonie na dostęp do Bluetooth, aby odczytać czujniki.</string>
     <string name="updates">Aktualizacje aplikacji</string>

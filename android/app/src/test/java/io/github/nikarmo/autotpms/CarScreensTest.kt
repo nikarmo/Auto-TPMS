@@ -1,10 +1,18 @@
 package io.github.nikarmo.autotpms
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Rect
+import androidx.car.app.HandshakeInfo
 import androidx.car.app.Screen
+import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.*
+import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.car.app.testing.ScreenController
 import androidx.car.app.testing.TestCarContext
+import androidx.car.app.testing.TestScreenManager
+import androidx.car.app.ScreenManager
 import androidx.lifecycle.Lifecycle
 import io.github.nikarmo.autotpms.car.*
 import io.github.nikarmo.autotpms.core.*
@@ -23,7 +31,9 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "pl-night")
 class CarScreensTest {
-    private val car = TestCarContext.createCarContext(RuntimeEnvironment.getApplication())
+    private val car = TestCarContext.createCarContext(RuntimeEnvironment.getApplication()).apply {
+        updateHandshakeInfo(HandshakeInfo("host", 7))
+    }
 
     @Before fun clock() = TestClock.install()
 
@@ -105,6 +115,110 @@ class CarScreensTest {
             assertTrue("dark", background.luminance() < 0.05f)
         }
         dump("dash-day", picture)
+    }
+
+    // ---- drawn by the app itself, behind the host's card
+
+    private fun lend(canvas: CarCanvas) = canvas.onSurfaceAvailable(SurfaceContainer(null, 1212, 895, 240))
+
+    /** Shows [screen] on a surface of [w] x [h] with [free] left beside the card, and saves what was drawn. */
+    private fun drawn(name: String, canvas: CarCanvas, screen: Screen, w: Int, h: Int, free: Rect, dpi: Int = 240): Bitmap {
+        canvas.onSurfaceAvailable(SurfaceContainer(null, w, h, dpi))
+        canvas.onVisibleAreaChanged(free)
+        ScreenController(screen).moveToState(Lifecycle.State.RESUMED)
+        drive(3)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        canvas.paint(Canvas(bmp))
+        File("build/outputs/car/$name.png").apply { parentFile!!.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return bmp
+    }
+
+    private fun card(screen: Screen) = (screen.onGetTemplate() as MapWithContentTemplate).contentTemplate
+    private val beside = Rect(500, 0, 1212, 895)
+
+    @Test fun `the monitor fills every size of panel`() {
+        for (d in listOf(DemoScenario.NORMAL, DemoScenario.PUNCTURE, DemoScenario.SLOW_LEAK)) {
+            Repo.setDemo(d)
+            drive(60)
+            val canvas = CarCanvas(car)
+            val bmp = drawn("map-$d", canvas, DashboardScreen(car, canvas), 1212, 895, beside)
+            assertTrue("dark", bmp.getColor(600, 880).luminance() < 0.05f)
+            assertTrue("something is drawn", (500 until 1212 step 4).any { x -> bmp.getPixel(x, 250).let { Color.red(it) > 150 } })
+        }
+        for ((name, size) in mapOf("wide" to Rect(560, 0, 1900, 895), "narrow" to Rect(0, 330, 638, 895), "tiny" to Rect(300, 0, 560, 400))) {
+            val canvas = CarCanvas(car)
+            drawn("map-$name", canvas, DashboardScreen(car, canvas), size.right, size.bottom, size)
+        }
+        Repo.updateConfig { it.copy(includeSpare = true) }
+        CarCanvas(car).let { drawn("map-spare", it, DashboardScreen(car, it), 1212, 895, beside) }
+        Repo.updateConfig { it.copy(includeSpare = false, vehicleType = VehicleType.MOTORCYCLE) }
+        CarCanvas(car).let { drawn("map-moto", it, DashboardScreen(car, it), 1212, 895, beside) }
+    }
+
+    @Test fun `the wheel page follows the list`() {
+        Repo.setDemo(DemoScenario.PUNCTURE)
+        drive(60)
+        val canvas = CarCanvas(car)
+        val screen = WheelsScreen(car, canvas, Wheel.FR)
+        drawn("map-wheel", canvas, screen, 1212, 895, beside)
+        drawn("map-wheel-wide", canvas, screen, 1900, 700, Rect(560, 0, 1900, 700))
+        val list = (card(screen) as ListTemplate).singleList!!
+        assertEquals(listOf("Lewy przód", "Prawy przód", "Lewy tył", "Prawy tył"), list.items.map { (it as Row).title.toString() })
+        assertEquals(1, list.selectedIndex)
+    }
+
+    @Test fun `the card says what the drawing does not, and only its texts change`() {
+        Repo.setDemo(DemoScenario.PUNCTURE)
+        val canvas = CarCanvas(car).also(::lend)
+        val screen = DashboardScreen(car, canvas)
+        fun rows() = (card(screen) as PaneTemplate).pane.rows
+        val titles = rows().map { it.title.toString() }
+        val before = rows().first().texts.map { it.toString() }
+        drive(60)
+        assertEquals(listOf("Stan opon", "Zalecane"), titles)
+        assertEquals(titles, rows().map { it.title.toString() })
+        assertNotEquals(before, rows().first().texts.map { it.toString() })
+        assertEquals("Ucieka powietrze", rows().first().texts.first().toString())
+    }
+
+    @Test fun `a tap beside a wheel opens it`() {
+        Repo.setDemo(DemoScenario.NORMAL)
+        val canvas = CarCanvas(car)
+        val screen = DashboardScreen(car, canvas)
+        val screens = car.getCarService(ScreenManager::class.java) as TestScreenManager
+        screens.push(screen)
+        drawn("map-tap", canvas, screen, 1212, 895, beside)
+        canvas.onClick(100f, 200f)
+        assertTrue("under the card", screens.top is DashboardScreen)
+        canvas.onClick(1100f, 700f)
+        val opened = screens.top as WheelsScreen
+        assertEquals(3, (card(opened) as ListTemplate).singleList!!.selectedIndex)
+    }
+
+    @Test fun `without a surface the plain templates take over`() {
+        Repo.setDemo(DemoScenario.NORMAL)
+        val first = CarCanvas(car).apply { open() }
+        val screen = DashboardScreen(car, first)
+        assertTrue(screen.onGetTemplate() is MapWithContentTemplate)
+        ScreenController(screen).moveToState(Lifecycle.State.RESUMED)
+        drive(6)
+        assertTrue(screen.onGetTemplate() is PaneTemplate)
+
+        assertTrue("one more try", CarCanvas(car).apply { open() }.available)
+        assertFalse("then straight to plain templates", CarCanvas(car).available)
+    }
+
+    @Test fun `a surface that arrives clears earlier failures`() {
+        CarCanvas(car).open()
+        CarCanvas(car).apply { open(); lend(this) }
+        assertTrue(CarCanvas(car).apply { open() }.available)
+        assertTrue(CarCanvas(car).available)
+    }
+
+    @Test fun `messages keep the drawing behind them`() {
+        val canvas = CarCanvas(car).also(::lend)
+        assertTrue(card(DashboardScreen(car, canvas)) is MessageTemplate)
+        drawn("map-empty", canvas, DashboardScreen(car, canvas), 1212, 895, beside)
     }
 
     @Test fun `motorcycle and spare`() {

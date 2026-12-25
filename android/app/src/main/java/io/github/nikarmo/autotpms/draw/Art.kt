@@ -53,7 +53,10 @@ data class ArtColors(
     }
 }
 
-class WheelLabel(val wheel: Wheel, val value: String, val detail: String, val severity: Severity)
+/** [quiet] marks a reading too old to be trusted. */
+class WheelLabel(
+    val wheel: Wheel, val name: String, val value: String, val detail: String, val severity: Severity, val quiet: Boolean = false,
+)
 
 private val bold = Typeface.create("sans-serif", Typeface.BOLD)
 
@@ -91,10 +94,10 @@ object VehicleArt {
     private fun wheelRect(w: Wheel, type: VehicleType) = when {
         type == VehicleType.MOTORCYCLE && w == Wheel.FL -> RectF(53f, 6f, 67f, 62f)
         type == VehicleType.MOTORCYCLE -> RectF(51f, 156f, 69f, 214f)
-        w == Wheel.FL -> RectF(18f, 34f, 28f, 64f)
-        w == Wheel.FR -> RectF(92f, 34f, 102f, 64f)
-        w == Wheel.RL -> RectF(18f, 152f, 28f, 182f)
-        w == Wheel.RR -> RectF(92f, 152f, 102f, 182f)
+        w == Wheel.FL -> RectF(17f, 32.5f, 30.5f, 65.5f)
+        w == Wheel.FR -> RectF(89.5f, 32.5f, 103f, 65.5f)
+        w == Wheel.RL -> RectF(17f, 150.5f, 30.5f, 183.5f)
+        w == Wheel.RR -> RectF(89.5f, 150.5f, 103f, 183.5f)
         else -> RectF(47f, 167f, 73f, 193f)
     }
 
@@ -113,16 +116,19 @@ object VehicleArt {
             val r = wheelRect(w, type)
             val x = bounds.centerX() + (r.centerX() - W / 2) * k
             val y = bounds.centerY() + (r.centerY() - H / 2) * k
-            val color = c.of(s)
-            canvas.drawCircle(x, y, radius, Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
-                shader = RadialGradient(
-                    x, y, radius,
-                    intArrayOf(withAlpha(color, c.glow), withAlpha(color, c.glow * 2 / 5), withAlpha(color, c.glow / 9), withAlpha(color, 0)),
-                    floatArrayOf(0f, 0.4f, 0.72f, 1f), Shader.TileMode.CLAMP,
-                )
-            })
+            light(canvas, x, y, radius, c.of(s), c.glow)
         }
     }
+
+    /** A soft round light of [alpha] at its brightest. */
+    fun light(canvas: Canvas, x: Float, y: Float, radius: Float, color: Int, alpha: Int) =
+        canvas.drawCircle(x, y, radius, Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+            shader = RadialGradient(
+                x, y, radius,
+                intArrayOf(withAlpha(color, alpha), withAlpha(color, alpha * 2 / 5), withAlpha(color, alpha / 9), withAlpha(color, 0)),
+                floatArrayOf(0f, 0.4f, 0.72f, 1f), Shader.TileMode.CLAMP,
+            )
+        })
 
     fun draw(canvas: Canvas, bounds: RectF, type: VehicleType, severities: Map<Wheel, Severity>, c: ArtColors) {
         val scale = scale(bounds)
@@ -134,9 +140,9 @@ object VehicleArt {
             drawShadow(canvas, c)
             drawCar(canvas, c)
             // Wheels are hidden under the bodywork; one in trouble shines through.
-            wheels.filterValues { it >= Severity.WARNING }.forEach { (w, s) -> drawWheel(canvas, wheelRect(w, type), s, c) }
+            wheels.filterValues { it >= Severity.WARNING }.forEach { (w, s) -> drawWheel(canvas, wheelRect(w, type), 2.8f, s, c) }
         } else {
-            wheels.forEach { (w, s) -> drawWheel(canvas, wheelRect(w, type), s, c) }
+            wheels.forEach { (w, s) -> drawWheel(canvas, wheelRect(w, type), 5f, s, c) }
             drawMotorcycle(canvas, c)
         }
         severities[Wheel.SPARE]?.let {
@@ -150,9 +156,9 @@ object VehicleArt {
     }
 
     /** A plain tyre that lights up only when something is wrong. */
-    private fun drawWheel(canvas: Canvas, r: RectF, s: Severity, c: ArtColors) {
-        if (s >= Severity.WARNING) canvas.drawRoundRect(r, 5f, 5f, paint(c.of(s)).apply { maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL) })
-        canvas.drawRoundRect(r, 5f, 5f, paint(if (s >= Severity.WARNING) c.of(s) else c.bodyEdge))
+    private fun drawWheel(canvas: Canvas, r: RectF, corner: Float, s: Severity, c: ArtColors) {
+        if (s >= Severity.WARNING) canvas.drawRoundRect(r, corner, corner, paint(c.of(s)).apply { maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL) })
+        canvas.drawRoundRect(r, corner, corner, paint(if (s >= Severity.WARNING) c.of(s) else c.bodyEdge))
     }
 
     /** Draws [path] and its mirror image across the car's centre line. */
