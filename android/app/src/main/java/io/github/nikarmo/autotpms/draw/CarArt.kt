@@ -58,12 +58,12 @@ object CarArt {
         else -> c.ink
     }
 
-    /** Where the vehicle goes: below its name, above the spare's reading. */
+    /** Where the vehicle goes: in the middle of what its name at the top and the spare's reading leave free. */
     private fun vehicle(area: RectF, spare: Boolean): RectF {
         val above = 0.17f
-        val total = 1 + above + if (spare) 0.13f else 0f
-        val h = min(area.height() * 0.96f / total, area.width() * 0.95f)
-        val top = area.centerY() - h * total / 2 + h * above
+        val below = if (spare) 0.13f else 0f
+        val h = min(area.height() * 0.96f / (1 + above + below), area.width() * 0.95f)
+        val top = (area.top + h * above + area.bottom - h * (1 + below)) / 2
         return RectF(area.centerX() - h * 0.3f, top, area.centerX() + h * 0.3f, top + h)
     }
 
@@ -81,8 +81,8 @@ object CarArt {
         VehicleArt.glow(canvas, vehicle, type, severities, c, h * 1.15f)
         VehicleArt.draw(canvas, vehicle, type, severities, c)
         val size = h * 0.14f
-        // Flush with the readings on the left, like the title of a page on the phone.
-        canvas.fitted(name, x - half, top - h * 0.075f, half * 2, text(c.ink, h * 0.1f, face = Typeface.DEFAULT_BOLD))
+        // At the very top and flush with the readings on the left, like the title of a page on the phone.
+        canvas.fitted(name, x - half, area.top + h * 0.075f, half * 2, text(c.ink, h * 0.1f, face = Typeface.DEFAULT_BOLD))
         wheels.forEach {
             val right = isRight(it.wheel, type)
             val align = if (right) Paint.Align.RIGHT else Paint.Align.LEFT
