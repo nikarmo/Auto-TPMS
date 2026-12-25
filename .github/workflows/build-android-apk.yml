@@ -1,0 +1,106 @@
+name: Build AutoTPMS APK
+
+on:
+  push:
+    branches: [main, master, claude/nice-planck-0vyr0g]
+    tags:
+      - 'v*'
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Test & Build Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Pobierz kod z repozytorium
+        uses: actions/checkout@v7
+
+      - name: Oblicz wersję aplikacji (SemVer + numer builda)
+        id: version
+        run: |
+          RUN_NUM="${GITHUB_RUN_NUMBER:-1}"
+          VERSION_CODE=$((100 + RUN_NUM))
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            IS_TAG="true"
+            VERSION_NAME="${GITHUB_REF_NAME#v}"
+            FILE_VERSION="v${VERSION_NAME}"
+          else
+            IS_TAG="false"
+            BASE_VERSION="$(tr -d '[:space:]' < android/version.txt)"
+            VERSION_NAME="${BASE_VERSION}+b${RUN_NUM}"
+            FILE_VERSION="v${BASE_VERSION}-b${RUN_NUM}"
+          fi
+
+          echo "is_tag=${IS_TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "file_version=${FILE_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Wersja: versionName=${VERSION_NAME}, versionCode=${VERSION_CODE}, file=${FILE_VERSION}"
+
+      # Testy ekranów (Robolectric, SDK 36) wymagają Javy 21
+      - name: Skonfiguruj JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Skonfiguruj Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Zaakceptuj licencje Android SDK
+        run: |
+          if [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Uruchom testy
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --console=plain
+
+      - name: Zbuduj APK debug
+        working-directory: android
+        env:
+          APP_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          APP_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: ./gradlew assembleDebug --console=plain
+
+      - name: Nazwij APK i sprawdź podpis
+        env:
+          FILE_VERSION: ${{ steps.version.outputs.file_version }}
+        run: |
+          mkdir -p release-assets
+          APK="release-assets/AutoTPMS-${FILE_VERSION}-debug.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --print-certs "$APK" | tee certs.txt
+          # Inny klucz oznaczałby, że aktualizacja nie zainstaluje się na starą wersję
+          grep -q "CN=AutoTPMS Debug" certs.txt
+
+      - name: Udostępnij APK w GitHub Actions
+        uses: actions/upload-artifact@v7
+        with:
+          name: AutoTPMS-android-${{ steps.version.outputs.file_version }}
+          path: release-assets/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Opublikuj APK w GitHub Release (dla tagów v*)
+        if: steps.version.outputs.is_tag == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+          APK_PATH: release-assets/AutoTPMS-${{ steps.version.outputs.file_version }}-debug.apk
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$APK_PATH" --clobber
+          else
+            gh release create "$TAG_NAME" "$APK_PATH" --title "AutoTPMS ${TAG_NAME}" --generate-notes
+          fi

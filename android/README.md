@@ -11,6 +11,13 @@ i pokazuje je na telefonie oraz na ekranie auta. Wymaga Androida 12 lub nowszego
 ./gradlew recordRoborazziDebug     # testy + zrzuty ekranów w app/build/outputs/roborazzi i .../car
 ```
 
+### APK z GitHub Actions
+
+Workflow **Build AutoTPMS APK** uruchamia się po zmianie na `main`, dla pull requestów, tagów `v*` i ręcznie.
+Gotowy `AutoTPMS-vX.Y.Z-bN-debug.apk` jest w sekcji **Artifacts** danego uruchomienia, a dla tagu `v*` w **Releases**.
+Wersję bazową zmienia się w `version.txt`; `versionCode` to 100 + numer uruchomienia. Każdy build ma ten sam klucz debug,
+więc nowa wersja instaluje się na starą.
+
 ## Android Auto
 
 - Aplikacja działa w kategorii **IOT**. Wygląd ekranu w aucie rysuje Android Auto z gotowych szablonów;
@@ -19,9 +26,10 @@ i pokazuje je na telefonie oraz na ekranie auta. Wymaga Androida 12 lub nowszego
   Wartości na żywo trzymaj w tekście wiersza albo w obrazku.
 - **Emulator auta (DHU):** działa z APK zainstalowanym z komputera.
   W Android Auto włącz tryb programisty, potem `adb forward tcp:5277 tcp:5277` i `desktop-head-unit`.
-- **Prawdziwe auto:** aplikacja musi pochodzić ze Sklepu Play. Wystarczy ścieżka testów wewnętrznych
-  w Play Console. Do podpisu utwórz `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`)
-  i uruchom `./gradlew bundleRelease`.
+- **Prawdziwe auto:** Android Auto ukrywa takie aplikacje, jeśli nie pochodzą ze Sklepu Play. Do własnych testów, tak jak
+  w Auto Weather: odinstaluj poprzednią kopię i użyj `adb install -i com.android.vending AutoTPMS.apk`.
+  Oficjalna droga to testy wewnętrzne w Play Console: utwórz `keystore.properties` (`storeFile`, `storePassword`,
+  `keyAlias`, `keyPassword`) i uruchom `./gradlew bundleRelease`.
 
 ## Obsługiwane czujniki
 

@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -12,6 +13,16 @@ val keystore = Properties().apply {
     rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
+// One debug key for every build, local or CI, so that a new APK installs over the old one.
+// The key is public on purpose; never use it for a store release.
+val debugKeystore = rootProject.file(".gradle/autotpms-debug.keystore").apply {
+    val key = Base64.getMimeDecoder().decode(file("debug-keystore.b64").readText())
+    if (!exists() || !readBytes().contentEquals(key)) {
+        parentFile.mkdirs()
+        writeBytes(key)
+    }
+}
+
 android {
     namespace = "io.github.nikarmo.autotpms"
     compileSdk = 36
@@ -20,10 +31,17 @@ android {
         applicationId = "io.github.nikarmo.autotpms"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // Set by GitHub Actions; local builds stay below every CI build.
+        versionCode = System.getenv("APP_VERSION_CODE")?.toInt() ?: 1
+        versionName = System.getenv("APP_VERSION_NAME") ?: rootProject.file("version.txt").readText().trim()
     }
     signingConfigs {
+        getByName("debug") {
+            storeFile = debugKeystore
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (keystore.isNotEmpty()) create("release") {
             storeFile = rootProject.file(keystore.getProperty("storeFile"))
             storePassword = keystore.getProperty("storePassword")
