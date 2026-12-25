@@ -81,7 +81,8 @@ object CarArt {
         VehicleArt.glow(canvas, vehicle, type, severities, c, h * 1.15f)
         VehicleArt.draw(canvas, vehicle, type, severities, c)
         val size = h * 0.14f
-        canvas.fitted(name, x, top - h * 0.065f, area.width(), text(c.ink, h * 0.085f, Paint.Align.CENTER, medium))
+        // Flush with the readings on the left, like the title of a page on the phone.
+        canvas.fitted(name, x - half, top - h * 0.075f, half * 2, text(c.ink, h * 0.1f, face = Typeface.DEFAULT_BOLD))
         wheels.forEach {
             val right = isRight(it.wheel, type)
             val align = if (right) Paint.Align.RIGHT else Paint.Align.LEFT

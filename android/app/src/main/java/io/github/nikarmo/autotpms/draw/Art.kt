@@ -305,9 +305,9 @@ object VehicleArt {
         val canvas = Canvas(bmp)
         val u = size / 480f
         panel(canvas, size.toFloat())
-        val title = paint(c.ink).apply { typeface = bold; textSize = 34 * u; textAlign = Paint.Align.CENTER }
+        val title = paint(c.ink).apply { typeface = bold; textSize = 36 * u }
         fit(title, name, 436 * u)
-        canvas.drawText(name, 240 * u, 50 * u, title)
+        canvas.drawText(name, 22 * u, 52 * u, title)
         val vehicle = RectF(140 * u, 74 * u, 340 * u, 462 * u)
         val severities = labels.associate { it.wheel to it.severity }
         glow(canvas, vehicle, type, severities, c, 280 * u)
