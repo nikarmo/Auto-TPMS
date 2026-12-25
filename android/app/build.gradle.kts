@@ -69,7 +69,14 @@ android {
         @Suppress("UnstableApiUsage")
         generateLocaleConfig = true
     }
-    testOptions.unitTests.isIncludeAndroidResources = true
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        // Robolectric downloads its Android runtime itself, bypassing the repositories in settings.gradle.kts.
+        all {
+            it.systemProperty("robolectric.dependency.repo.id", "maven-central-mirror")
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+        }
+    }
 }
 
 kotlin.compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
