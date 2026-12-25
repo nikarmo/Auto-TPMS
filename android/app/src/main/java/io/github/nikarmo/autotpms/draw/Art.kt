@@ -9,7 +9,6 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -69,6 +68,20 @@ private fun paint(color: Int, stroke: Float = 0f) = Paint(Paint.ANTI_ALIAS_FLAG)
 }
 
 private fun withAlpha(color: Int, alpha: Int) = (color and 0xFFFFFF) or (alpha shl 24)
+
+/**
+ * Background of the car pictures, clipping whatever comes on top. Android Auto may report day mode and still
+ * put them on a dark surface, so they bring their own instead of guessing. Always pair it with [ArtColors.Dark].
+ */
+private fun panel(canvas: Canvas, size: Float, radius: Float = size * 0.07f) {
+    canvas.clipPath(Path().apply { addRoundRect(RectF(0f, 0f, size, size), radius, radius, Path.Direction.CW) })
+    canvas.drawPaint(Paint(Paint.DITHER_FLAG).apply {
+        shader = RadialGradient(
+            size / 2, 0f, size * 1.1f, intArrayOf(0xFF16233B.toInt(), 0xFF0D1626.toInt(), 0xFF070B12.toInt()),
+            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
+        )
+    })
+}
 
 object VehicleArt {
     // Drawn on a 120 x 220 grid, scaled to fit.
@@ -252,40 +265,26 @@ object VehicleArt {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val u = size / 480f
-        val vehicle = RectF(140 * u, 10 * u, 340 * u, 470 * u)
+        panel(canvas, size.toFloat())
+        val vehicle = RectF(140 * u, 26 * u, 340 * u, 454 * u)
         val severities = labels.associate { it.wheel to it.severity }
-        if (severities.values.any { it >= Severity.WARNING }) {
-            glow(canvas, vehicle, type, severities, c, 250 * u)
-            // The glow has to die out before the edge of the picture, or the bitmap shows as a square.
-            feather(canvas, size.toFloat(), 110 * u)
-        }
+        glow(canvas, vehicle, type, severities, c, 280 * u)
         draw(canvas, vehicle, type, severities, c)
         labels.filter { it.wheel != Wheel.SPARE }.forEach { l ->
             val right = l.wheel == Wheel.FR || l.wheel == Wheel.RR || type == VehicleType.MOTORCYCLE
-            val x = if (right) 478 * u else 2 * u
-            val y = (if (l.wheel.isFront) 128 else 340) * u
+            val x = if (right) 458 * u else 22 * u
+            val y = (if (l.wheel.isFront) 134 else 342) * u
             val align = if (right) Paint.Align.RIGHT else Paint.Align.LEFT
             val value = paint(if (l.severity >= Severity.WARNING) c.of(l.severity) else c.ink).apply {
                 typeface = bold
                 textSize = 58 * u
                 textAlign = align
             }
-            fit(value, l.value, 134 * u)
+            fit(value, l.value, 118 * u)
             canvas.drawText(l.value, x, y, value)
             canvas.drawText(l.detail, x, y + 36 * u, paint(c.muted).apply { textSize = 28 * u; textAlign = align })
         }
         return bmp
-    }
-
-    private fun feather(canvas: Canvas, size: Float, margin: Float) {
-        val stops = floatArrayOf(0f, margin / size, 1 - margin / size, 1f)
-        val mask = intArrayOf(0, -0x1000000, -0x1000000, 0)
-        listOf(size to 0f, 0f to size).forEach { (x, y) ->
-            canvas.drawRect(0f, 0f, size, size, Paint().apply {
-                shader = LinearGradient(0f, 0f, x, y, mask, stops, Shader.TileMode.CLAMP)
-                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-            })
-        }
     }
 
     private fun fit(p: Paint, text: String, width: Float) {
@@ -298,6 +297,7 @@ object VehicleArt {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val u = size / 100f
+        panel(canvas, size.toFloat(), radius = size / 2f)
         val r = RectF(9 * u, 9 * u, 91 * u, 91 * u)
         fun sweep(k: Double) = (k / (target * 1.5) * 270).coerceIn(0.0, 270.0).toFloat()
         canvas.drawArc(r, 135f, 270f, false, paint(c.grid, 9 * u))
@@ -381,8 +381,10 @@ object TrendArt {
     fun bitmap(size: Int, history: List<Sample>, target: Double, c: ArtColors): Bitmap? {
         val window = window(history) ?: return null
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val pad = size * 0.04f
-        draw(Canvas(bmp), RectF(pad, size * 0.15f, size - pad, size * 0.85f), window, range(listOf(window), listOf(target)), target, c, size / 220f)
+        val pad = size * 0.07f
+        val canvas = Canvas(bmp)
+        panel(canvas, size.toFloat())
+        draw(canvas, RectF(pad, size * 0.15f, size - pad, size * 0.85f), window, range(listOf(window), listOf(target)), target, c, size / 220f)
         return bmp
     }
 }

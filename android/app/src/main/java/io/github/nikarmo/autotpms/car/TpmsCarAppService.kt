@@ -89,7 +89,8 @@ abstract class LiveScreen(carContext: CarContext) : Screen(carContext) {
     /** Everything on screen that can change, already formatted. */
     protected abstract fun visible(s: AppState, now: Long): Any
 
-    protected val colors get() = if (carContext.isDarkMode) ArtColors.Dark else ArtColors.Light
+    /** The pictures have a dark background of their own, by day too. */
+    protected val colors = ArtColors.Dark
 
     protected fun icon(res: Int, tint: CarColor = CarColor.DEFAULT): CarIcon =
         CarIcon.Builder(IconCompat.createWithResource(carContext, res)).setTint(tint).build()
