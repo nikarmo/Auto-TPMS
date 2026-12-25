@@ -45,7 +45,7 @@ fun MonitorPage(s: AppState, now: Long, onAddSensors: () -> Unit) {
     val fmt = LocalFormatter.current
     Page(s.config.vehicleName.ifBlank { stringResource(R.string.my_car) }) {
         if (s.demo == null && !s.hasSensors) {
-            VehiclePicture(s, now, Modifier.fillMaxWidth().height(340.dp))
+            VehiclePicture(s, now, Modifier.fillMaxWidth().height(VEHICLE_HEIGHT))
             Column(
                 Modifier.align(Alignment.CenterHorizontally).widthIn(max = 440.dp).padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -79,12 +79,12 @@ fun MonitorPage(s: AppState, now: Long, onAddSensors: () -> Unit) {
 
 @Composable
 private fun Hero(s: AppState, now: Long, onOpen: (Wheel) -> Unit) =
-    AroundVehicle(s, now, 380.dp, glow = true) { w, side, named -> Reading(s, now, w, side, named) { onOpen(w) } }
+    AroundVehicle(s, now, glow = true) { w, side, named -> Reading(s, now, w, side, named) { onOpen(w) } }
 
 /** The vehicle with [item] beside every wheel. Items are told to name their wheel when position does not give it away. */
 @Composable
 fun AroundVehicle(
-    s: AppState, now: Long, height: Dp, glow: Boolean = false,
+    s: AppState, now: Long, glow: Boolean = false,
     item: @Composable (wheel: Wheel, side: Alignment.Horizontal, named: Boolean) -> Unit,
 ) {
     val type = s.config.vehicleType
@@ -93,14 +93,13 @@ fun AroundVehicle(
     val beside = !car || LocalDensity.current.fontScale <= 1.2f
     // Behind its neighbours, because the glow reaches past the picture.
     Column(Modifier.zIndex(-1f).fillMaxWidth().padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        val picture = if (beside) height else 260.dp
-        Box(Modifier.widthIn(max = 440.dp).fillMaxWidth().height(picture)) {
+        Box(Modifier.widthIn(max = 440.dp).fillMaxWidth().height(VEHICLE_HEIGHT)) {
             VehiclePicture(s, now, Modifier.fillMaxSize(), glow)
             if (beside) s.config.wheels.filter { it != Wheel.SPARE }.forEach { w ->
                 val left = car && (w == Wheel.FL || w == Wheel.RL)
                 Box(
                     Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd)
-                        .offset(y = picture * VehicleArt.wheelY(w, type) - READING_HEIGHT / 2).height(READING_HEIGHT),
+                        .offset(y = VEHICLE_HEIGHT * VehicleArt.wheelY(w, type) - READING_HEIGHT / 2).height(READING_HEIGHT),
                     contentAlignment = Alignment.Center,
                 ) { item(w, if (left) Alignment.Start else Alignment.End, false) }
             }
@@ -114,6 +113,8 @@ fun AroundVehicle(
     }
 }
 
+/** Small enough for the readings to stand out rather than the car. */
+private val VEHICLE_HEIGHT = 260.dp
 private val READING_HEIGHT = 96.dp
 
 @Composable

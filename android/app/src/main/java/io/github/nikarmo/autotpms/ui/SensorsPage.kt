@@ -59,7 +59,7 @@ fun SensorsPage(s: AppState, now: Long) {
         if (s.demo != null) Notice(stringResource(R.string.demo_active), stringResource(R.string.demo_exit)) { Repo.setDemo(null) }
         ScanNotice(s)
 
-        AroundVehicle(s, now, 340.dp) { w, side, named -> SensorSlot(s, w, side, named) { Repo.unassign(w); MonitorService.sync(context) } }
+        AroundVehicle(s, now) { w, side, named -> SensorSlot(s, w, side, named) { Repo.unassign(w); MonitorService.sync(context) } }
 
         val nearby = s.discovered.values.filter { p -> s.realTires.values.none { it.sensorId == p.sensorId } }
         Section(stringResource(R.string.sensors_nearby), stringResource(R.string.sensors_hint)) {
