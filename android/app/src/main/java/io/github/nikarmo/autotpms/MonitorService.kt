@@ -46,7 +46,7 @@ class MonitorService : Service() {
         fun sync(context: Context) {
             val s = Repo.state.value
             val intent = Intent(context, MonitorService::class.java)
-            if (s.config.backgroundMonitoring && s.hasSensors && TpmsScanner.hasPermission(context)) {
+            if (s.config.backgroundMonitoring && s.vehicles.any { it.hasSensors } && TpmsScanner.hasPermission(context)) {
                 try {
                     context.startForegroundService(intent)
                 } catch (e: ForegroundServiceStartNotAllowedException) {

@@ -12,7 +12,7 @@ enum class VehicleType { CAR, MOTORCYCLE }
 enum class ThemeMode { SYSTEM, DARK, LIGHT }
 enum class Accent { SKY, SAGE, AMBER, VIOLET, DYNAMIC }
 
-/** All pressures are gauge pressures in kPa, all temperatures in °C. Units are a display concern. */
+/** All pressures are gauge pressures in kPa, all temperatures in °C. Units are a display concern. The first six belong to a vehicle, the rest to the app. */
 data class Config(
     val vehicleName: String = "",
     val vehicleType: VehicleType = VehicleType.CAR,
@@ -42,6 +42,12 @@ data class Config(
             includeSpare -> Wheel.entries
             else -> Wheel.entries - Wheel.SPARE
         }
+
+    /** These settings with the name, wheels and target pressures of [vehicle]. */
+    fun forVehicle(vehicle: Config) = copy(
+        vehicleName = vehicle.vehicleName, vehicleType = vehicle.vehicleType, includeSpare = vehicle.includeSpare,
+        frontTargetKpa = vehicle.frontTargetKpa, rearTargetKpa = vehicle.rearTargetKpa, spareTargetKpa = vehicle.spareTargetKpa,
+    )
 
     fun targetKpa(wheel: Wheel) = when {
         wheel == Wheel.SPARE -> spareTargetKpa
@@ -88,6 +94,22 @@ enum class Code(val severity: Severity) {
     HIGH_TEMP(Severity.CRITICAL),
     CRITICAL_LOW(Severity.CRITICAL),
     RAPID_LEAK(Severity.CRITICAL),
+}
+
+fun emptyTires() = Wheel.entries.associateWith { TireState(it) }
+
+/** A vehicle with its own sensors, readings and alerts. */
+data class Vehicle(
+    val id: Int,
+    val config: Config = Config(),
+    val tires: Map<Wheel, TireState> = emptyTires(),
+    val alerts: List<AlertEntry> = emptyList(),
+) {
+    val activeTires get() = config.wheels.map { tires.getValue(it) }
+    val hasSensors get() = activeTires.any { it.sensorId != null }
+    val lastSeen get() = activeTires.maxOf { it.lastSeen }
+
+    fun tireWith(sensorId: String) = tires.values.find { it.sensorId == sensorId }
 }
 
 data class AlertEntry(

@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) Notifier.follow(intent)
         enableEdgeToEdge()
         setContent {
             val state by Repo.state.collectAsStateWithLifecycle()
@@ -57,6 +58,11 @@ class MainActivity : ComponentActivity() {
             }
             Root(state, now)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        Notifier.follow(intent)
     }
 
     override fun onStart() {

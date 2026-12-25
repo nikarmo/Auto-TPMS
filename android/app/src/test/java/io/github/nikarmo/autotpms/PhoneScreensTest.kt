@@ -24,11 +24,7 @@ import org.robolectric.annotation.Config
 class PhoneScreensTest {
     @Before fun clock() = TestClock.install()
 
-    @After fun reset() {
-        Repo.setDemo(null)
-        Repo.updateConfig { io.github.nikarmo.autotpms.core.Config() }
-        Wheel.entries.forEach(Repo::unassign)
-    }
+    @After fun reset() = Repo.reset()
 
     private fun demo(d: DemoScenario) {
         Repo.updateConfig { it.copy(vehicleName = "Škoda Octavia") }
@@ -86,6 +82,52 @@ class PhoneScreensTest {
         demo(DemoScenario.NORMAL)
         Repo.updateConfig { it.copy(vehicleName = "Volkswagen Passat Variant 2.0T") }
         root(name, Tab.MONITOR)
+    }
+
+    private fun twoOnTheRoad() {
+        twoVehicles()
+        listOf("O-FL" to 232.0, "O-FR" to 231.0, "O-RL" to 186.0, "O-RR" to 233.0).forEach { (id, kpa) -> hear(id, kpa) }
+        TestClock.advance(6 * 60)
+        listOf("T-FL" to 352.0, "T-FR" to 349.0, "T-RL" to 421.0, "T-RR" to 418.0).forEach { (id, kpa) -> hear(id, kpa) }
+    }
+
+    @Test fun vehiclesMonitor() {
+        twoOnTheRoad()
+        root("vehicles-monitor", Tab.MONITOR)
+    }
+
+    @Test fun vehiclesHint() {
+        twoOnTheRoad()
+        Repo.selectVehicle(Repo.state.value.others.single().id)
+        root("vehicles-hint", Tab.MONITOR)
+    }
+
+    @Test @Config(qualifiers = "pl-w360dp-h800dp-night-420dpi", fontScale = 1.5f) fun vehiclesLongName() {
+        twoOnTheRoad()
+        Repo.updateConfig { it.copy(vehicleName = "Volkswagen Passat Variant 2.0T") }
+        root("vehicles-long-name", Tab.SENSORS)
+    }
+
+    @Test fun vehiclesSensors() {
+        twoOnTheRoad()
+        hear("81:EA:CA:10:4B:12", 228.0)
+        root("vehicles-sensors", Tab.SENSORS)
+    }
+
+    @Test @Config(qualifiers = "pl-w384dp-h1100dp-night-420dpi") fun vehiclesSettings() {
+        twoOnTheRoad()
+        root("vehicles-settings", Tab.SETTINGS)
+    }
+
+    @Test @Config(qualifiers = "+notnight") fun vehiclesHistory() {
+        twoOnTheRoad()
+        root("vehicles-history", Tab.HISTORY)
+    }
+
+    @Test fun vehicleList() {
+        twoOnTheRoad()
+        val state = Repo.state.value
+        shot("vehicle-list") { TpmsTheme(state.config) { Surface { VehicleList(state, Repo.clock()) {} } } }
     }
 
     @Test fun history() {

@@ -37,13 +37,7 @@ class CarScreensTest {
 
     @Before fun clock() = TestClock.install()
 
-    @After fun reset() {
-        Repo.setDemo(null)
-        Repo.updateConfig { Config() }
-        Repo.unassign(Wheel.FL)
-    }
-
-    private fun Config() = io.github.nikarmo.autotpms.core.Config()
+    @After fun reset() = Repo.reset()
 
     private fun dump(name: String, icon: CarIcon) {
         val bmp = icon.icon!!.bitmap!!
@@ -180,6 +174,27 @@ class CarScreensTest {
         assertEquals(titles, rows().map { it.title.toString() })
         assertNotEquals(before, rows().first().texts.map { it.toString() })
         assertEquals("Ucieka powietrze", rows().first().texts.first().toString())
+    }
+
+    @Test fun `the card beside the map leads to the other vehicle`() {
+        twoVehicles()
+        val canvas = CarCanvas(car)
+        lend(canvas)
+        val screen = DashboardScreen(car, canvas)
+        assertEquals("nothing heard yet", listOf("Koła", "Pojazd"), (card(screen) as PaneTemplate).pane.actions.map { it.title.toString() })
+        hear("T-FL", 350.0)
+        assertEquals(listOf("Koła", "Pojazd"), (card(screen) as PaneTemplate).pane.actions.map { it.title.toString() })
+        TestClock.advance(6 * 60)
+        hear("O-FL", 232.0)
+        val texts = (card(screen) as PaneTemplate).pane.rows.first().texts.map { it.toString() }
+        assertEquals("Odbieram czujniki: Škoda Octavia", texts.last())
+
+        (card(screen) as PaneTemplate).pane.actions.last().onClickDelegate!!.sendClick(object : androidx.car.app.OnDoneCallback {})
+        val pushed = (car.getCarService(ScreenManager::class.java) as TestScreenManager).screensPushed.last()
+        val list = card(pushed) as ListTemplate
+        assertEquals(listOf("Škoda Octavia", "Ford Transit"), list.singleList!!.items.map { (it as Row).title.toString() })
+        Repo.setDemo(DemoScenario.NORMAL)
+        assertEquals("a demo is left first", listOf("Koła", "Zakończ demo"), (card(screen) as PaneTemplate).pane.actions.map { it.title.toString() })
     }
 
     @Test fun `a tap beside a wheel opens it`() {

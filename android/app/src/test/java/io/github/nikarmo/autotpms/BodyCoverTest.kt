@@ -7,6 +7,7 @@ import android.graphics.RectF
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import io.github.nikarmo.autotpms.core.*
 import io.github.nikarmo.autotpms.data.Repo
@@ -28,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 class BodyCoverTest {
     @get:Rule val compose = createComposeRule()
 
-    @After fun reset() = Repo.updateConfig { io.github.nikarmo.autotpms.core.Config() }
+    @After fun reset() = Repo.reset()
 
     @Test fun `the slider changes the setting in steps of five`() {
         compose.setContent { Root(Repo.state.value, Repo.clock(), Tab.SETTINGS) }
@@ -38,6 +39,14 @@ class BodyCoverTest {
             compose.waitForIdle()
             assertEquals(expected, Repo.state.value.config.bodyCover)
         }
+    }
+
+    @Test fun `the setting keeps the distance of the main titles`() {
+        compose.setContent { Root(Repo.state.value, Repo.clock(), Tab.SETTINGS) }
+        fun box(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        // From the middle of the last row of buttons to the middle of the title.
+        val title = box("Wygląd").center.y - box("°C").center.y
+        assertEquals(title, box("Krycie karoserii nad oponą").center.y - box("Z tapety").center.y, 1f)
     }
 
     @Test fun `more cover hides more of the tire`() {

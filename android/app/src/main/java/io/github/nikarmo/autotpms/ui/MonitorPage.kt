@@ -44,7 +44,7 @@ fun demoName(d: DemoScenario) = when (d) {
 fun MonitorPage(s: AppState, now: Long, onAddSensors: () -> Unit) {
     var opened by remember { mutableStateOf<Wheel?>(null) }
     val fmt = LocalFormatter.current
-    Page(s.config.vehicleName.ifBlank { stringResource(R.string.my_car) }) {
+    VehiclePage(s) {
         if (s.demo == null && !s.hasSensors) {
             VehiclePicture(s, now, Modifier.fillMaxWidth().height(VEHICLE_HEIGHT))
             Column(
@@ -60,11 +60,12 @@ fun MonitorPage(s: AppState, now: Long, onAddSensors: () -> Unit) {
                 SoftButton(stringResource(R.string.try_demo), Modifier.fillMaxWidth(), R.drawable.ic_play) { Repo.setDemo(DemoScenario.NORMAL) }
             }
             UpdateNotice()
-            return@Page
+            return@VehiclePage
         }
 
         Hero(s, now) { opened = it }
         ScanNotice(s)
+        OtherVehicleNotice(s, now)
         Summary(s, now)
         UpdateNotice()
 

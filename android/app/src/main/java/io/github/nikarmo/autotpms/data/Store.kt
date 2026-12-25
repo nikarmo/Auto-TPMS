@@ -11,9 +11,10 @@ data class Saved(
     val config: Config = Config(),
     val tires: Map<Wheel, TireState> = emptyTires(),
     val alerts: List<AlertEntry> = emptyList(),
+    /** The vehicle that all of the above belongs to. */
+    val vehicleId: Int = 1,
+    val others: List<Vehicle> = emptyList(),
 )
-
-fun emptyTires() = Wheel.entries.associateWith { TireState(it) }
 
 /** Everything lives in one small JSON file, written atomically. */
 class Store(file: File) {
@@ -39,19 +40,31 @@ class Store(file: File) {
         }
     }
 
-    private fun encode(s: Saved) = JSONObject().apply {
-        put("config", encodeConfig(s.config))
-        put("tires", JSONObject().apply { s.tires.forEach { (w, t) -> put(w.name, encodeTire(t)) } })
-        put("alerts", JSONArray(s.alerts.map {
+    // The vehicle on screen is written the way the only vehicle used to be, so older files load as they are.
+    private fun encode(s: Saved) = encodeVehicle(Vehicle(s.vehicleId, s.config, s.tires, s.alerts))
+        .put("others", JSONArray(s.others.map(::encodeVehicle)))
+
+    private fun decode(o: JSONObject): Saved {
+        val v = decodeVehicle(o)
+        val others = o.optJSONArray("others") ?: JSONArray()
+        return Saved(v.config, v.tires, v.alerts, v.id, (0 until others.length()).map { decodeVehicle(others.getJSONObject(it)) })
+    }
+
+    private fun encodeVehicle(v: Vehicle) = JSONObject().apply {
+        put("id", v.id)
+        put("config", encodeConfig(v.config))
+        put("tires", JSONObject().apply { v.tires.forEach { (w, t) -> put(w.name, encodeTire(t)) } })
+        put("alerts", JSONArray(v.alerts.map {
             JSONObject().put("t", it.time).put("w", it.wheel.name).put("c", it.code.name)
                 .put("p", it.kpa).put("temp", it.tempC)
         }))
     }
 
-    private fun decode(o: JSONObject): Saved {
+    private fun decodeVehicle(o: JSONObject): Vehicle {
         val tires = o.optJSONObject("tires")
         val alerts = o.optJSONArray("alerts") ?: JSONArray()
-        return Saved(
+        return Vehicle(
+            id = o.optInt("id", 1),
             config = o.optJSONObject("config")?.let(::decodeConfig) ?: Config(),
             tires = Wheel.entries.associateWith { w -> tires?.optJSONObject(w.name)?.let { decodeTire(w, it) } ?: TireState(w) },
             alerts = (0 until alerts.length()).map { alerts.getJSONObject(it) }.map {
