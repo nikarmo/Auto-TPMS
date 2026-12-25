@@ -107,8 +107,8 @@ fun SettingsPage(s: AppState) {
                     Accent.DYNAMIC to stringResource(R.string.accent_dynamic),
                 ), c.accent,
             ) { v -> set { it.copy(accent = v) } }
-            if (c.vehicleType == VehicleType.CAR) BodyCover(c.bodyCover) { v -> set { it.copy(bodyCover = v) } }
         }
+        if (c.vehicleType == VehicleType.CAR) BodyCover(c.bodyCover) { v -> set { it.copy(bodyCover = v) } }
         // Together, because their buttons look like one group.
         Column {
             UpdateSettings()
@@ -172,7 +172,7 @@ private fun BodyCover(percent: Int, onChange: (Int) -> Unit) {
     val label = stringResource(R.string.set_cover)
     val art = LocalArt.current
     val primary = MaterialTheme.colorScheme.primary
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
+    Row(Modifier.group(), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
         // One line above the slider and one below, as tall as each other.
         Column(Modifier.weight(1f)) {
             Row(Modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -191,7 +191,7 @@ private fun BodyCover(percent: Int, onChange: (Int) -> Unit) {
                 Text(stringResource(R.string.set_cover_hint), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Canvas(Modifier.size(56.dp, 100.dp)) {
+        Canvas(Modifier.size(54.dp, 96.dp)) {
             val lit = mapOf(Wheel.FR to Severity.CRITICAL)
             val bounds = RectF(0f, 0f, size.width, size.height)
             drawIntoCanvas {

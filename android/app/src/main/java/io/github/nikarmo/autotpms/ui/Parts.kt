@@ -81,12 +81,15 @@ fun Page(
 /** Between the items of a section and between the pills of a choice, so that choices in a row look like one grid. */
 private val GAP = 10.dp
 
+/** Room around a group, the same for all, so that every title keeps the same distance from what is above it. */
+fun Modifier.group() = fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = GAP)
+
 /** A titled group that sits straight on the page. [action] goes opposite the title. */
 @Composable
 fun Section(
     title: String, hint: String? = null, action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = GAP), verticalArrangement = Arrangement.spacedBy(GAP)) {
+    Column(Modifier.group(), verticalArrangement = Arrangement.spacedBy(GAP)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
