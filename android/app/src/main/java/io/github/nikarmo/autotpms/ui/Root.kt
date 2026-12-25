@@ -60,7 +60,7 @@ private fun TabBar(tab: Tab, dark: Boolean, modifier: Modifier, onSelect: (Tab) 
             .navigationBarsPadding().padding(top = 28.dp, bottom = 14.dp, start = 16.dp, end = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val glass = if (dark) Color(0xE6262B36) else Color(0xEBFFFFFF)
+        val glass = if (dark) Color(0xE6161D2A) else Color(0xEBFFFFFF)
         val edge = if (dark) listOf(Color(0x40FFFFFF), Color(0x0DFFFFFF)) else listOf(Color.White, Color(0x14000000))
         Row(
             Modifier.widthIn(max = 460.dp).fillMaxWidth().shadow(14.dp, CircleShape).clip(CircleShape).background(glass)

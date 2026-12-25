@@ -60,7 +60,7 @@ fun Page(title: String, subtitle: String? = null, content: @Composable ColumnSco
 @Composable
 fun Section(title: String? = null, hint: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(18.dp),
+        Modifier.fillMaxWidth().card(RoundedCornerShape(28.dp)).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (title != null) Column {
