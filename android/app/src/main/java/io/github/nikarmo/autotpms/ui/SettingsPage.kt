@@ -1,5 +1,7 @@
 package io.github.nikarmo.autotpms.ui
 
+import android.graphics.RectF
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -9,6 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -24,6 +28,7 @@ import io.github.nikarmo.autotpms.R
 import io.github.nikarmo.autotpms.core.*
 import io.github.nikarmo.autotpms.data.AppState
 import io.github.nikarmo.autotpms.data.Repo
+import io.github.nikarmo.autotpms.draw.VehicleArt
 import kotlin.math.roundToInt
 
 @Composable
@@ -98,10 +103,13 @@ fun SettingsPage(s: AppState) {
                     Accent.DYNAMIC to stringResource(R.string.accent_dynamic),
                 ), c.accent,
             ) { v -> set { it.copy(accent = v) } }
+            if (c.vehicleType == VehicleType.CAR) BodyCover(c.bodyCover) { v -> set { it.copy(bodyCover = v) } }
         }
         UpdateSettings()
-        if (s.demo == null) SoftButton(stringResource(R.string.try_demo), Modifier.fillMaxWidth(), R.drawable.ic_play) { Repo.setDemo(DemoScenario.NORMAL) }
-        else SoftButton(stringResource(R.string.demo_exit), Modifier.fillMaxWidth()) { Repo.setDemo(null) }
+        // As wide as the contents of the sections above.
+        val wide = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+        if (s.demo == null) SoftButton(stringResource(R.string.try_demo), wide, R.drawable.ic_play) { Repo.setDemo(DemoScenario.NORMAL) }
+        else SoftButton(stringResource(R.string.demo_exit), wide) { Repo.setDemo(null) }
     }
 }
 
@@ -122,6 +130,39 @@ private fun Toggle(title: Int, hint: Int?, on: Boolean, onChange: (Boolean) -> U
                 uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant, uncheckedTrackColor = softFill, uncheckedBorderColor = Color.Transparent,
             ),
         )
+    }
+}
+
+/** How much of a lit tire the bodywork hides, next to a car that shows it. Never all of it: the tire is there to be seen. */
+@Composable
+private fun BodyCover(percent: Int, onChange: (Int) -> Unit) {
+    val label = stringResource(R.string.set_cover)
+    val art = LocalArt.current
+    val primary = MaterialTheme.colorScheme.primary
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 20.dp)) {
+            Text(label, fontSize = 16.sp, lineHeight = 20.sp)
+            Text(stringResource(R.string.set_cover_hint), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Slider(
+                    percent.toFloat(), { onChange((it / 5).roundToInt() * 5) }, Modifier.weight(1f).semantics { contentDescription = label },
+                    valueRange = 0f..70f, steps = 13,
+                    colors = SliderDefaults.colors(
+                        thumbColor = primary, activeTrackColor = primary, inactiveTrackColor = softFill,
+                        activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+                    ),
+                )
+                Text("$percent%", Modifier.widthIn(min = 56.dp), fontSize = 18.sp, letterSpacing = (-0.3).sp, textAlign = TextAlign.End, fontWeight = FontWeight.Medium, maxLines = 1)
+            }
+        }
+        Canvas(Modifier.size(80.dp, 132.dp)) {
+            val lit = mapOf(Wheel.FR to Severity.CRITICAL)
+            val bounds = RectF(0f, 0f, size.width, size.height)
+            drawIntoCanvas {
+                VehicleArt.glow(it.nativeCanvas, bounds, VehicleType.CAR, lit, art, 90.dp.toPx())
+                VehicleArt.draw(it.nativeCanvas, bounds, VehicleType.CAR, lit, art)
+            }
+        }
     }
 }
 

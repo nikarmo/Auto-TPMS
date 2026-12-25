@@ -68,7 +68,7 @@ object CarArt {
     }
 
     /** The vehicle under its [name], with a reading beside every wheel. Where it would get too small, just the readings. */
-    fun monitor(canvas: Canvas, area: RectF, type: VehicleType, name: String, labels: List<WheelLabel>, dp: Float) {
+    fun monitor(canvas: Canvas, area: RectF, type: VehicleType, name: String, labels: List<WheelLabel>, dp: Float, bodyCover: Int) {
         val wheels = labels.filter { it.wheel != Wheel.SPARE }
         if (wheels.isNotEmpty() && compact(area, dp)) return readings(canvas, area, type, wheels)
         val spare = labels.find { it.wheel == Wheel.SPARE }
@@ -79,7 +79,7 @@ object CarArt {
         val top = vehicle.top
         val severities = labels.associate { it.wheel to it.severity }
         VehicleArt.glow(canvas, vehicle, type, severities, c, h * 1.15f)
-        VehicleArt.draw(canvas, vehicle, type, severities, c)
+        VehicleArt.draw(canvas, vehicle, type, severities, c.copy(bodyCover = bodyCover))
         val size = h * 0.14f
         // At the very top and flush with the readings on the left, like the title of a page on the phone.
         canvas.fitted(name, x - half, area.top + h * 0.075f, half * 2, text(c.ink, h * 0.1f, face = Typeface.DEFAULT_BOLD))

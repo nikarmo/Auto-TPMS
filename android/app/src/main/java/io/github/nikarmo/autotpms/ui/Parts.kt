@@ -28,7 +28,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,6 +43,7 @@ import io.github.nikarmo.autotpms.draw.TrendArt
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.abs
+import kotlin.math.min
 
 /** Scrolling page with a tall One UI style heading that leaves content within thumb reach. */
 @Composable
@@ -137,24 +141,40 @@ fun SoftButton(text: String, modifier: Modifier = Modifier, icon: Int? = null, a
     }
 }
 
-/** Pill-shaped single choice. Wraps when the labels do not fit. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Pill-shaped single choice in equal columns, as many as the longest label leaves room for. */
 @Composable
 fun <T> Choice(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Unit) {
-    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { (value, label) ->
-            val on = value == selected
-            Box(
-                Modifier.clip(CircleShape)
-                    .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else softFill)
-                    .selectable(on, role = Role.RadioButton) { onSelect(value) }
-                    .heightIn(min = 44.dp).padding(horizontal = 17.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                )
+    val gap = 8.dp
+    val inset = 8.dp
+    val bold = LocalTextStyle.current.merge(
+        TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineBreak = LineBreak.Heading),
+    )
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val widest = with(LocalDensity.current) { options.maxOf { measurer.measure(it.second, bold).size.width }.toDp() } + inset * 2
+        // Four go two by two rather than three and one. Longer labels than half the width wrap.
+        val most = min(options.size, if (options.size == 4) 2 else 3)
+        val columns = ((maxWidth + gap) / (widest + gap)).toInt().coerceIn(min(2, most), most)
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(gap)) {
+            options.chunked(columns).forEach { row ->
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    row.forEach { (value, label) ->
+                        val on = value == selected
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
+                                .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else softFill)
+                                .selectable(on, role = Role.RadioButton) { onSelect(value) }
+                                .heightIn(min = 44.dp).padding(horizontal = inset, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                label, style = if (on) bold else bold.copy(fontWeight = FontWeight.Medium),
+                                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }

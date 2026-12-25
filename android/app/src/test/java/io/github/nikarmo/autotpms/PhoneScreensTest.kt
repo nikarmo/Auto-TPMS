@@ -116,6 +116,12 @@ class PhoneScreensTest {
 
     @Test fun settings() = root("settings", Tab.SETTINGS)
 
+    @Test @Config(qualifiers = "pl-w384dp-h1900dp-night-420dpi") fun settingsNarrow() = root("settings-narrow", Tab.SETTINGS)
+
+    @Test @Config(qualifiers = "pl-w384dp-h2400dp-night-420dpi", fontScale = 1.5f) fun settingsLargeFont() = root("settings-large-font", Tab.SETTINGS)
+
+    @Test @Config(qualifiers = "pl-w384dp-h1100dp-night-420dpi") fun sensorsNarrow() = sensors("sensors-narrow")
+
     @Test fun sensors() = sensors("sensors")
 
     @Test @Config(qualifiers = "+notnight") fun sensorsLight() = sensors("sensors-light")

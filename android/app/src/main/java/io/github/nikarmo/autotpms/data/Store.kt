@@ -67,7 +67,7 @@ class Store(file: File) {
         .put("temp", c.highTempC).put("leak", c.leakKpaPerMin).put("battery", c.lowBatteryPercent)
         .put("pUnit", c.pressureUnit.name).put("tUnit", c.temperatureUnit.name)
         .put("sound", c.soundAlerts).put("background", c.backgroundMonitoring)
-        .put("theme", c.theme.name).put("accent", c.accent.name)
+        .put("theme", c.theme.name).put("accent", c.accent.name).put("cover", c.bodyCover)
 
     private fun decodeConfig(o: JSONObject): Config {
         val d = Config()
@@ -78,7 +78,7 @@ class Store(file: File) {
             o.optDouble("temp", d.highTempC), o.optDouble("leak", d.leakKpaPerMin), o.optInt("battery", d.lowBatteryPercent),
             o.enum("pUnit", d.pressureUnit), o.enum("tUnit", d.temperatureUnit),
             o.optBoolean("sound", d.soundAlerts), o.optBoolean("background", d.backgroundMonitoring),
-            o.enum("theme", d.theme), o.enum("accent", d.accent),
+            o.enum("theme", d.theme), o.enum("accent", d.accent), o.optInt("cover", d.bodyCover),
         )
     }
 

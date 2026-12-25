@@ -104,6 +104,8 @@
     <string name="set_background_hint">Also alerts when a map is open in the car</string>
     <string name="set_units">Units</string>
     <string name="set_look">Appearance</string>
+    <string name="set_cover">Bodywork over a lit tire</string>
+    <string name="set_cover_hint">Also on Android Auto</string>
     <string name="theme_system">System</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
