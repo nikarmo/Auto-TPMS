@@ -55,9 +55,13 @@ class RepoTest {
     @Test fun `demo does not touch real data`() {
         Repo.assign("B", Wheel.RL)
         val before = Repo.state.value.realTires
-        Repo.setDemo(DemoScenario.SLOW_LEAK)
+        Repo.setDemo(DemoScenario.SLOW_LEAK, front = false)
         shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(Repo.state.value.demoAlerts.isNotEmpty())
+        assertEquals(setOf(Wheel.RL), Repo.state.value.demoAlerts.map { it.wheel }.toSet())
+        Repo.setDemo(DemoScenario.WEAK_BATTERY)
+        assertFalse("the axle stays chosen", Repo.state.value.demoFront)
+        Repo.setDemo(DemoScenario.SLOW_LEAK, front = true)
+        assertEquals(setOf(Wheel.FL), Repo.state.value.demoAlerts.map { it.wheel }.toSet())
         Repo.setDemo(null)
         assertEquals(before, Repo.state.value.realTires)
         assertTrue(Repo.state.value.alerts.none { it.wheel == Wheel.RL })

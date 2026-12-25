@@ -19,6 +19,8 @@ data class AppState(
     val realTires: Map<Wheel, TireState> = emptyTires(),
     val realAlerts: List<AlertEntry> = emptyList(),
     val demo: DemoScenario? = null,
+    /** Whether the demo goes wrong on the front axle or on the rear one. */
+    val demoFront: Boolean = true,
     val demoTires: Map<Wheel, TireState> = emptyTires(),
     val demoAlerts: List<AlertEntry> = emptyList(),
     /** Nearby sensors by address, including ones not assigned to a wheel. */
@@ -161,7 +163,7 @@ object Repo {
             s.copy(vehicleId = id, others = s.vehicles.filter { it.id != id }).with(v)
         }
         // The demo plays with the pressures and wheels of the vehicle on screen.
-        _state.value.demo?.let(::setDemo)
+        _state.value.demo?.let { setDemo(it) }
         saveNow()
     }
 
@@ -195,7 +197,7 @@ object Repo {
             val scenario = s.demo ?: return
             val now = clock()
             val tires = s.config.wheels.associateWith {
-                s.demoTires.getValue(it).ingest(demoPacket(scenario, s.config, it, (now - demoStart) / 1000.0), now)
+                s.demoTires.getValue(it).ingest(demoPacket(scenario, s.config, it, (now - demoStart) / 1000.0, s.demoFront), now)
             }
             _state.update { it.copy(demoTires = it.demoTires + tires) }
             tires.values.forEach { check(it, Vehicle(s.vehicleId, s.config), now, demoGate, demo = true) }
@@ -204,18 +206,19 @@ object Repo {
     }
 
     @MainThread
-    fun setDemo(scenario: DemoScenario?) {
+    fun setDemo(scenario: DemoScenario?, front: Boolean = _state.value.demoFront) {
         handler.removeCallbacks(demoTick)
         demoGate.reset()
         demoStart = clock()
         _state.update { s ->
             s.copy(
                 demo = scenario,
+                demoFront = front,
                 demoAlerts = emptyList(),
                 demoTires = if (scenario == null) emptyTires() else Wheel.entries.associateWith { w ->
                     (-1200..-20 step 20).fold(TireState(w, "DEMO-$w")) { tire, sec ->
                         // History predates the fault; only the live part of the run contains it.
-                        tire.ingest(demoPacket(DemoScenario.NORMAL, s.config, w, sec.toDouble()), demoStart + sec * 1000L)
+                        tire.ingest(demoPacket(DemoScenario.NORMAL, s.config, w, sec.toDouble(), front), demoStart + sec * 1000L)
                     }.copy(recent = emptyList())
                 },
             )

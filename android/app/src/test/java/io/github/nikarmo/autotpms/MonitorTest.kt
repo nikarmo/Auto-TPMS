@@ -74,15 +74,24 @@ class MonitorTest {
     }
 
     @Test fun `demo scenarios show what they promise`() {
-        fun codes(d: DemoScenario) = config.wheels.associateWith { w ->
+        fun codes(d: DemoScenario, front: Boolean, config: Config = this.config) = config.wheels.associateWith { w ->
             var t = TireState(w, "D")
-            for (s in 0..120 step 2) t = t.ingest(demoPacket(d, config, w, s.toDouble()), s * 1000L)
+            for (s in 0..120 step 2) t = t.ingest(demoPacket(d, config, w, s.toDouble(), front), s * 1000L)
             evaluate(t, config, 120_000)
         }.filterValues { it != Code.OK }
-        assertEquals(emptyMap<Wheel, Code>(), codes(DemoScenario.NORMAL))
-        assertEquals(mapOf(Wheel.RL to Code.LOW_PRESSURE), codes(DemoScenario.SLOW_LEAK))
-        assertEquals(mapOf(Wheel.FR to Code.RAPID_LEAK), codes(DemoScenario.PUNCTURE))
-        assertEquals(mapOf(Wheel.FL to Code.HIGH_TEMP), codes(DemoScenario.HOT_BRAKE))
-        assertEquals(mapOf(Wheel.RR to Code.LOW_BATTERY), codes(DemoScenario.WEAK_BATTERY))
+        val promised = mapOf(
+            DemoScenario.SLOW_LEAK to Code.LOW_PRESSURE, DemoScenario.PUNCTURE to Code.RAPID_LEAK,
+            DemoScenario.HOT_BRAKE to Code.HIGH_TEMP, DemoScenario.WEAK_BATTERY to Code.LOW_BATTERY,
+        )
+        val left = setOf(DemoScenario.SLOW_LEAK, DemoScenario.HOT_BRAKE)
+        val moto = config.copy(vehicleType = VehicleType.MOTORCYCLE)
+        for (front in listOf(true, false)) {
+            assertEquals(emptyMap<Wheel, Code>(), codes(DemoScenario.NORMAL, front))
+            for ((d, code) in promised) {
+                val wheel = if (front) (if (d in left) Wheel.FL else Wheel.FR) else if (d in left) Wheel.RL else Wheel.RR
+                assertEquals("$d", mapOf(wheel to code), codes(d, front))
+                assertEquals("$d on a motorcycle", mapOf((if (front) Wheel.FL else Wheel.RL) to code), codes(d, front, moto))
+            }
+        }
     }
 }

@@ -26,9 +26,9 @@ class PhoneScreensTest {
 
     @After fun reset() = Repo.reset()
 
-    private fun demo(d: DemoScenario) {
+    private fun demo(d: DemoScenario, front: Boolean = true) {
         Repo.updateConfig { it.copy(vehicleName = "Škoda Octavia") }
-        Repo.setDemo(d)
+        Repo.setDemo(d, front)
         TestClock.advance(60)
     }
 
@@ -130,13 +130,18 @@ class PhoneScreensTest {
         shot("vehicle-list") { TpmsTheme(state.config) { Surface { VehicleList(state, Repo.clock()) {} } } }
     }
 
+    @Test @Config(qualifiers = "pl-w384dp-h832dp-night-420dpi") fun demoRear() {
+        demo(DemoScenario.WEAK_BATTERY, front = false)
+        root("demo-rear", Tab.MONITOR)
+    }
+
     @Test fun history() {
         demo(DemoScenario.PUNCTURE)
         root("history", Tab.HISTORY)
     }
 
     @Test fun details() {
-        demo(DemoScenario.SLOW_LEAK)
+        demo(DemoScenario.SLOW_LEAK, front = false)
         val state = Repo.state.value
         shot("details") { TpmsTheme(state.config) { Surface { TireDetails(state, Repo.clock(), Wheel.RL) } } }
     }

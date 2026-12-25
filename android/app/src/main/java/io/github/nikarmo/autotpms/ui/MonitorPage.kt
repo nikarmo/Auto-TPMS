@@ -74,6 +74,10 @@ fun MonitorPage(s: AppState, now: Long, onAddSensors: () -> Unit) {
             action = { TextButton({ Repo.setDemo(null) }) { Text(stringResource(R.string.demo_exit)) } },
         ) {
             Choice(DemoScenario.entries.map { it to stringResource(demoName(it)) }, s.demo) { Repo.setDemo(it) }
+            // A normal drive has nothing to put on an axle.
+            if (s.demo != DemoScenario.NORMAL) Choice(
+                listOf(true to stringResource(R.string.set_front), false to stringResource(R.string.set_rear)), s.demoFront,
+            ) { front -> Repo.setDemo(s.demo, front) }
         }
     }
     opened?.let { wheel -> TireSheet(s, now, wheel) { opened = null } }
