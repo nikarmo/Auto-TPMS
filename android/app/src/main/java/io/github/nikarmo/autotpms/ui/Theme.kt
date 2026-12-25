@@ -56,6 +56,19 @@ private object NightCard : ShaderBrush() {
     )
 }
 
+/** The same light over a whole page. */
+private object NightPage : ShaderBrush() {
+    override fun createShader(size: Size): Shader = RadialGradientShader(
+        center = Offset(size.width / 2, 0f),
+        radius = (size.height * 0.62f).coerceAtLeast(1f),
+        colors = listOf(Color(0xFF101A2C), Color(0xFF0A111D), Color.Black),
+        colorStops = listOf(0f, 0.5f, 1f),
+    )
+}
+
+@Composable
+fun Modifier.nightPage(): Modifier = if (MaterialTheme.colorScheme.background == Color.Black) background(NightPage) else this
+
 @Composable
 fun Modifier.card(shape: Shape): Modifier =
     if (MaterialTheme.colorScheme.background == Color.Black) {
@@ -93,9 +106,7 @@ fun TpmsTheme(config: Config, content: @Composable () -> Unit) {
         outlineVariant = Color(0xFFE4E7EE), error = Color(0xFFD0302F),
     )
     val base = if (dark) ArtColors.Dark else ArtColors.Light
-    val art = remember(dark, accent) {
-        with(base) { ArtColors(ink, muted, grid, body, bodyEdge, glass, accent.toArgb(), ok, warning, critical, line, sheen) }
-    }
+    val art = remember(dark, accent) { base.copy(accent = accent.toArgb()) }
     val formatter = remember(context, config) { Formatter(context, config) }
     val d = Typography()
     MaterialTheme(

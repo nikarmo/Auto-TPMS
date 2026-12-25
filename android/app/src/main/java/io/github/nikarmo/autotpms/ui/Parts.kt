@@ -40,9 +40,9 @@ import kotlin.math.abs
 
 /** Scrolling page with a tall One UI style heading that leaves content within thumb reach. */
 @Composable
-fun Page(title: String, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Page(title: String, subtitle: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

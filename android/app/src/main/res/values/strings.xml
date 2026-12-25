@@ -46,6 +46,8 @@
     <string name="welcome_text">Assign a Bluetooth sensor to each wheel, or look around with simulated data.</string>
     <string name="add_sensors">Add sensors</string>
     <string name="try_demo">Try the demo</string>
+    <string name="losing">losing %s per minute</string>
+    <string name="off_target">%s from target</string>
     <string name="target">Target</string>
     <string name="pressure">Pressure</string>
     <string name="temperature">Temperature</string>

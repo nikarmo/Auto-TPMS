@@ -52,6 +52,13 @@ class PhoneScreensTest {
         root("monitor-puncture", Tab.MONITOR)
     }
 
+    @Test fun monitorPartial() {
+        Repo.updateConfig { it.copy(includeSpare = true) }
+        Repo.onPacket(Packet("80:EA:CA:10:4B:11", 231.0, 24.0, 95, false, "TPMS-16", Wheel.FL, -58))
+        Repo.assign("80:EA:CA:10:4B:11", Wheel.FL)
+        root("monitor-partial", Tab.MONITOR)
+    }
+
     @Test @Config(qualifiers = "+notnight") fun monitorLight() {
         demo(DemoScenario.SLOW_LEAK)
         root("monitor-light", Tab.MONITOR)
