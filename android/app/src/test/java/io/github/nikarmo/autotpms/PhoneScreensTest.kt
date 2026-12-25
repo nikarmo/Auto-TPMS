@@ -4,8 +4,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nikarmo.autotpms.core.*
+import io.github.nikarmo.autotpms.data.AppUpdateInfo
+import io.github.nikarmo.autotpms.data.AppUpdateState
+import io.github.nikarmo.autotpms.data.AppUpdater
 import io.github.nikarmo.autotpms.data.Repo
 import io.github.nikarmo.autotpms.data.ScanStatus
+import io.github.nikarmo.autotpms.data.UpdateStep
 import io.github.nikarmo.autotpms.ui.*
 import org.junit.After
 import org.junit.Before
@@ -84,6 +88,21 @@ class PhoneScreensTest {
         val state = Repo.state.value
         shot("details") { TpmsTheme(state.config) { Surface { TireDetails(state, Repo.clock(), Wheel.RL) } } }
     }
+
+    private fun update(state: AppUpdateState, test: () -> Unit) {
+        AppUpdater._state.value = state
+        try { test() } finally { AppUpdater._state.value = AppUpdateState() }
+    }
+
+    private val newer = AppUpdateInfo(112, "0.1.0+b12", "https://nikarmo.github.io/Auto-TPMS/AutoTPMS-112.apk")
+
+    @Test fun monitorUpdate() = update(AppUpdateState(newer)) {
+        demo(DemoScenario.NORMAL)
+        root("monitor-update", Tab.MONITOR)
+    }
+
+    @Test @Config(qualifiers = "pl-w411dp-h2400dp-night-420dpi") fun settingsUpdate() =
+        update(AppUpdateState(newer, UpdateStep.DOWNLOADING, 42, mayLeaveAndroidAuto = true)) { root("settings-update", Tab.SETTINGS) }
 
     @Test fun settings() = root("settings", Tab.SETTINGS)
 

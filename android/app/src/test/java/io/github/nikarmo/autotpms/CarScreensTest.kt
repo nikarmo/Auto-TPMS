@@ -93,6 +93,20 @@ class CarScreensTest {
         assertTrue("got $n", n in 5..11)
     }
 
+    @Test @Config(qualifiers = "pl-notnight") fun `pictures stay readable when the car reports day mode`() {
+        Repo.setDemo(DemoScenario.NORMAL)
+        drive(60)
+        val picture = pane(DashboardScreen(car)).image!!
+        val tile = ((TilesScreen(car).onGetTemplate() as GridTemplate).singleList!!.items.first() as GridItem).image!!
+        for (icon in listOf(picture, tile, pane(TireScreen(car, Wheel.FL)).image!!)) {
+            val bmp = icon.icon!!.bitmap!!
+            val background = bmp.getColor(bmp.width / 2, bmp.height / 50)
+            assertEquals(1f, background.alpha(), 0f)
+            assertTrue("dark", background.luminance() < 0.05f)
+        }
+        dump("dash-day", picture)
+    }
+
     @Test fun `motorcycle and spare`() {
         Repo.updateConfig { it.copy(vehicleType = VehicleType.MOTORCYCLE) }
         Repo.setDemo(DemoScenario.SLOW_LEAK)

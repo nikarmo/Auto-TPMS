@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nikarmo.autotpms.ble.TpmsScanner
+import io.github.nikarmo.autotpms.data.AppUpdater
 import io.github.nikarmo.autotpms.data.Repo
 import io.github.nikarmo.autotpms.ui.Root
 import io.github.nikarmo.autotpms.ui.isDark
@@ -62,9 +63,11 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         TpmsScanner.acquire(TpmsScanner.Client.PHONE)
         MonitorService.sync(this)
+        AppUpdater.onAppVisible(this)
     }
 
     override fun onStop() {
+        AppUpdater.onAppHidden()
         TpmsScanner.release(TpmsScanner.Client.PHONE)
         super.onStop()
     }

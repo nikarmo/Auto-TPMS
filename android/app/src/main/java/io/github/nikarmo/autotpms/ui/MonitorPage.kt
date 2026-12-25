@@ -58,12 +58,14 @@ fun MonitorPage(s: AppState, now: Long, onAddSensors: () -> Unit) {
                 SoftButton(stringResource(R.string.add_sensors), Modifier.fillMaxWidth(), accent = true, onClick = onAddSensors)
                 SoftButton(stringResource(R.string.try_demo), Modifier.fillMaxWidth(), R.drawable.ic_play) { Repo.setDemo(DemoScenario.NORMAL) }
             }
+            UpdateNotice()
             return@Page
         }
 
         ScanNotice(s)
         Hero(s, now) { opened = it }
         Summary(s, now)
+        UpdateNotice()
 
         if (s.demo != null) Section(
             stringResource(R.string.demo_active),
